@@ -14,6 +14,7 @@ import com.example.pinspire.data.Discovery;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinCache;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.FlickrClient;
 import com.example.pinspire.data.OpenverseClient;
 import com.example.pinspire.data.PixabayClient;
 
@@ -29,7 +30,7 @@ import java.util.Random;
  */
 public class FeedViewModel extends AndroidViewModel {
     private static final int MAX_ITEMS = 900;
-    /** A search with fewer Pixabay hits than this is "thin": Openverse results are added (and shown first). */
+    /** A search with fewer Pixabay hits than this is "thin": Openverse/Flickr results are added (and shown first). */
     private static final int THIN_HITS = 60;
 
     public static final class State {
@@ -50,8 +51,12 @@ public class FeedViewModel extends AndroidViewModel {
     private final HashSet<String> seen = new HashSet<>();
     private final HashMap<String, Integer> nextPage = new HashMap<>();
     private final HashSet<String> exhausted = new HashSet<>();
-    /** Pixabay keys whose results were thin, so the feed continues with Openverse after Pixabay runs out. */
+    /** Extra sources for specific searches. */
+    private static final String OPENVERSE = "openverse", FLICKR = "flickr";
+    /** Pixabay keys whose results were thin, so the feed continues with Openverse/Flickr after Pixabay runs out. */
     private final HashSet<String> thin = new HashSet<>();
+    /** Alternates Openverse and Flickr pages once Pixabay has run out. */
+    private int extraTurn;
     private boolean loading, end;
     private String error;
     private int generation;
@@ -106,6 +111,7 @@ public class FeedViewModel extends AndroidViewModel {
         nextPage.clear();
         exhausted.clear();
         thin.clear();
+        extraTurn = 0;
         loading = false;
         end = false;
         error = null;
@@ -126,19 +132,22 @@ public class FeedViewModel extends AndroidViewModel {
         final FeedSpec forSpec = spec;
         AppExecutors.io(() -> {
             PixabayClient.Page page = null;
-            PixabayClient.Page extra = null; // Openverse results blended into a thin first Pixabay page
+            // Openverse/Flickr first pages blended into a thin first Pixabay page.
+            PixabayClient.Page ovBonus = null, flBonus = null;
             String failure = null;
             boolean permanent = false;
             try {
-                if (req.openverse) {
+                if (OPENVERSE.equals(req.extra)) {
                     page = OpenverseClient.search(getApplication(), req.query, req.page, req.label);
+                } else if (FLICKR.equals(req.extra)) {
+                    page = FlickrClient.search(getApplication(), req.query, req.page, req.label);
                 } else if (PixabayClient.hasKey()) {
                     page = PixabayClient.search(getApplication(), req.query, req.category, req.color, req.page, req.label);
-                    if (req.openverseOk && req.page == 1 && page.totalHits < THIN_HITS) {
-                        try {
-                            extra = OpenverseClient.search(getApplication(), req.query, 1, req.label);
-                        } catch (Exception ignored) {
-                            // Openverse is a bonus; still show whatever Pixabay found.
+                    if (req.extrasOk && req.page == 1 && page.totalHits < THIN_HITS) {
+                        // Bonus sources: if one fails, still show whatever the others found.
+                        try { ovBonus = OpenverseClient.search(getApplication(), req.query, 1, req.label); } catch (Exception ignored) { }
+                        if (FlickrClient.hasKey()) {
+                            try { flBonus = FlickrClient.search(getApplication(), req.query, 1, req.label); } catch (Exception ignored) { }
                         }
                     }
                 } else {
@@ -151,7 +160,7 @@ public class FeedViewModel extends AndroidViewModel {
                 failure = "Something went wrong loading images.";
             }
             final PixabayClient.Page result = page;
-            final PixabayClient.Page bonus = extra;
+            final PixabayClient.Page ovFirst = ovBonus, flFirst = flBonus;
             final String err = failure;
             final boolean fatal = permanent;
             AppExecutors.main(() -> {
@@ -164,15 +173,20 @@ public class FeedViewModel extends AndroidViewModel {
                     return;
                 }
                 nextPage.put(req.key, req.page + 1);
+                if (req.extra != null) extraTurn++;
                 if (result.pins.isEmpty() || req.page * PixabayClient.PER_PAGE >= Math.min(result.totalHits, 500)) exhausted.add(req.key);
                 ArrayList<Pin> incoming = new ArrayList<>();
-                if (bonus != null) {
-                    // Thin Pixabay search: show Openverse's (more relevant) matches first, then continue with Openverse.
+                if (ovFirst != null || flFirst != null) {
+                    // Thin Pixabay search: show Flickr/Openverse matches first (interleaved), then keep going with them.
                     thin.add(req.key);
-                    String ov = openverseKey(req.query);
-                    nextPage.put(ov, 2);
-                    if (bonus.pins.isEmpty() || PixabayClient.PER_PAGE >= bonus.totalHits) exhausted.add(ov);
-                    incoming.addAll(bonus.pins);
+                    noteFirstPage(extraKey(OPENVERSE, req.query), ovFirst);
+                    noteFirstPage(extraKey(FLICKR, req.query), flFirst);
+                    List<Pin> a = ovFirst == null ? new ArrayList<>() : ovFirst.pins;
+                    List<Pin> b = flFirst == null ? new ArrayList<>() : flFirst.pins;
+                    for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+                        if (i < b.size()) incoming.add(b.get(i));
+                        if (i < a.size()) incoming.add(a.get(i));
+                    }
                 }
                 incoming.addAll(result.pins);
                 int added = 0;
@@ -198,13 +212,20 @@ public class FeedViewModel extends AndroidViewModel {
     private static final class Request {
         String key, query, category, color, label;
         int page;
-        /** Fetch this page from Openverse instead of Pixabay. */
-        boolean openverse;
-        /** A plain text search where Openverse may fill in for thin Pixabay results. */
-        boolean openverseOk;
+        /** Fetch this page from an extra source (OPENVERSE or FLICKR) instead of Pixabay; null = Pixabay. */
+        String extra;
+        /** A plain text search where Openverse/Flickr may fill in for thin Pixabay results. */
+        boolean extrasOk;
     }
 
-    private static String openverseKey(String query) { return "openverse|" + query; }
+    private static String extraKey(String source, String query) { return source + "|" + query; }
+
+    /** Records an extra source's first page (fetched alongside Pixabay) so paging continues from page 2. */
+    private void noteFirstPage(String key, PixabayClient.Page first) {
+        if (first == null) { exhausted.add(key); return; }
+        nextPage.put(key, 2);
+        if (first.pins.isEmpty() || PixabayClient.PER_PAGE >= first.totalHits) exhausted.add(key);
+    }
 
     private Request nextRequest() {
         Request r = new Request();
@@ -244,15 +265,18 @@ public class FeedViewModel extends AndroidViewModel {
         // An empty query is fine when browsing purely by color.
         if (r.query.trim().isEmpty() && r.color.isEmpty()) return null;
         r.key = r.query + "|" + r.category + "|" + r.color;
-        // Openverse has no color filter, so only plain text searches (and "more like this") use it.
-        r.openverseOk = (spec.mode == FeedSpec.Mode.SEARCH || spec.mode == FeedSpec.Mode.RELATED)
+        // Openverse and Flickr have no color filter, so only plain text searches (and "more like this") use them.
+        r.extrasOk = (spec.mode == FeedSpec.Mode.SEARCH || spec.mode == FeedSpec.Mode.RELATED)
                 && r.color.isEmpty() && !r.query.trim().isEmpty() && PixabayClient.hasKey();
         if (exhausted.contains(r.key)) {
-            // Pixabay ran out on a thin search: keep going with Openverse.
-            String ov = openverseKey(r.query);
-            if (!r.openverseOk || !thin.contains(r.key) || exhausted.contains(ov)) return null;
-            r.key = ov;
-            r.openverse = true;
+            // Pixabay ran out on a thin search: keep going, alternating Flickr and Openverse pages.
+            if (!r.extrasOk || !thin.contains(r.key)) return null;
+            ArrayList<String> open = new ArrayList<>();
+            if (FlickrClient.hasKey() && !exhausted.contains(extraKey(FLICKR, r.query))) open.add(FLICKR);
+            if (!exhausted.contains(extraKey(OPENVERSE, r.query))) open.add(OPENVERSE);
+            if (open.isEmpty()) return null;
+            r.extra = open.get(extraTurn % open.size());
+            r.key = extraKey(r.extra, r.query);
         }
         Integer page = nextPage.get(r.key);
         if (page == null) {

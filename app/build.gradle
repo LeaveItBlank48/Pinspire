@@ -11,6 +11,7 @@ def localProps = new Properties()
 def localPropsFile = rootProject.file('local.properties')
 if (localPropsFile.exists()) localPropsFile.withInputStream { localProps.load(it) }
 def pixabayKey = localProps.getProperty('pixabayApiKey', '')
+def flickrKey = localProps.getProperty('flickrApiKey', '')
 
 android {
     namespace 'com.example.pinspire'
@@ -23,6 +24,7 @@ android {
         versionCode 5
         versionName '2.0'
         buildConfigField 'String', 'PIXABAY_API_KEY', '"' + pixabayKey.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        buildConfigField 'String', 'FLICKR_API_KEY', '"' + flickrKey.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
     buildFeatures { buildConfig true }

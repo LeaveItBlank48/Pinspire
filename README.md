@@ -55,7 +55,10 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 
 ## Image sources
 - **Pixabay** (recommended) — add your key to `local.properties` (see `PIXABAY_SETUP.md`). Responses are cached for 24 hours as Pixabay requires.
-- **Openverse** (automatic, no key) — for specific searches (K-pop, people, fandoms, events) where Pixabay's stock library has little or nothing. When a text search returns fewer than 60 Pixabay hits, Openverse's openly licensed images (Flickr, Wikimedia and more) are shown first, and scrolling continues with more Openverse results. Openverse has no color filter, so color-filtered searches stay Pixabay-only. Anonymous use is rate limited and capped at about 240 results per search.
+- **Specific searches: Openverse + Flickr.** Pixabay is a stock library, so niche searches (K-pop, people, fandoms, events) find little there. When a text search returns fewer than 60 Pixabay hits, Pinspire shows results from these first, mixed together, and keeps scrolling through them:
+  - **Openverse** (automatic, no key): openly licensed images from Flickr, Wikimedia and more. Anonymous use is rate limited and capped at about 240 results per search.
+  - **Flickr** (optional, free key): add `flickrApiKey=YOUR_KEY` to `local.properties` (get a non-commercial key at https://www.flickr.com/services/apps/create/). Every Flickr pin shows the photographer and license and links back to its Flickr page. Many Flickr photos are *All rights reserved*, so check the license before reusing an image.
+  - Neither has a color filter, so color-filtered searches stay Pixabay-only.
 - **No key? It still works.** Without a key, Pinspire uses **Wikimedia Commons** (free, no key). Results there are more varied/archival. Every image shows creator and license; check them before reusing an image.
 
 Saved images are downloaded into private app storage, so boards keep working offline and after remote URLs expire.
@@ -84,13 +87,13 @@ Earlier builds used `com.example.pinspire`. Android treats a different app ID as
 
 ## Build & run
 1. Open the project folder in Android Studio and let Gradle sync (needs Android SDK 35; dependencies download from Google/Maven Central).
-2. Optional: add `pixabayApiKey=YOUR_KEY` to `local.properties` (see `PIXABAY_SETUP.md`).
+2. Optional: add `pixabayApiKey=YOUR_KEY` (see `PIXABAY_SETUP.md`) and `flickrApiKey=YOUR_KEY` to `local.properties`.
 3. Optional: put your `google-services.json` in `app/` to enable login (see `FIREBASE_SETUP.md`).
 4. Pick your phone or an emulator and press **Run**, or `gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
 
 **Installing on a phone over USB:** turn on *Developer options → USB debugging*, plug the phone in, tap **Allow** on the phone's prompt, then press **Run** in Android Studio (or `adb install -r app/build/outputs/apk/debug/app-debug.apk`). Installing over an existing copy keeps its data.
 
-**Kept out of git:** `local.properties` (Pixabay key) and `app/google-services.json` (Firebase config) are both in `.gitignore`.
+**Kept out of git:** `local.properties` (Pixabay and Flickr keys) and `app/google-services.json` (Firebase config) are both in `.gitignore`.
 
 Minimum Android 7.0 (API 24).
 
@@ -98,7 +101,7 @@ Minimum Android 7.0 (API 24).
 ```
 app/src/main/java/com/example/pinspire/
   MainActivity.java          tabs, back stack, navigation, snackbars
-  data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient,
+  data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient, FlickrClient,
                              ImageStore (files, gallery, share), Palettes (Color DNA), Discovery (categories, sparks),
                              AuthManager (Firebase Auth: email/password, Google, sign-out)
   ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account screens,
@@ -112,3 +115,6 @@ app/src/main/java/com/example/pinspire/
 - Google sign-in is set up for the debug signing key; a release build needs its own SHA-1/SHA-256 added in Firebase.
 - A Pixabay key in an APK can be extracted; a public release should proxy API calls through a server.
 - Personalization is a simple on-device heuristic, not machine learning.
+
+---
+This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc.
