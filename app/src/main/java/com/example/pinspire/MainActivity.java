@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinCache;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.ui.AccountFragment;
 import com.example.pinspire.ui.BoardDetailFragment;
 import com.example.pinspire.ui.BoardsFragment;
 import com.example.pinspire.ui.CreateFragment;
@@ -119,6 +120,7 @@ public class MainActivity extends AppCompatActivity {
         if (id == R.id.tab_search) f = SearchFragment.newInstance(null, null, false);
         else if (id == R.id.tab_create) f = CreateFragment.newInstance(null);
         else if (id == R.id.tab_saved) f = new BoardsFragment();
+        else if (id == R.id.tab_account) f = AccountFragment.asTab();
         else f = new DiscoverFragment();
         currentTab = id;
         fm.beginTransaction().setReorderingAllowed(true)
@@ -176,6 +178,8 @@ public class MainActivity extends AppCompatActivity {
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));
     }
+
+    public void openAccount() { nav.setSelectedItemId(R.id.tab_account); }
 
     public void editPin(String id) { push(CreateFragment.newInstance(id)); }
 
