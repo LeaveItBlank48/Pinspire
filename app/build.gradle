@@ -1,5 +1,11 @@
 plugins { id 'com.android.application' }
 
+// Firebase is configured by app/google-services.json (from the Firebase console, not committed).
+// Without it the app still builds and runs; the Account screen just says sign-in isn't set up.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 // Keep the demo API key outside source control. It is still extractable from a shipped APK.
 def localProps = new Properties()
 def localPropsFile = rootProject.file('local.properties')
@@ -11,7 +17,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.example.pinspire'
+        applicationId 'com.jawshiwu.pinspire'
         minSdk 24
         targetSdk 35
         versionCode 5
@@ -46,4 +52,11 @@ dependencies {
     implementation 'androidx.palette:palette:1.0.0'
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'com.github.bumptech.glide:glide:4.16.0'
+
+    // Accounts: Firebase Auth (email/password + Google via Credential Manager)
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }
