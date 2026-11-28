@@ -14,6 +14,7 @@ import com.example.pinspire.data.Discovery;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinCache;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.OpenverseClient;
 import com.example.pinspire.data.PixabayClient;
 
 import java.util.ArrayList;
@@ -28,6 +29,8 @@ import java.util.Random;
  */
 public class FeedViewModel extends AndroidViewModel {
     private static final int MAX_ITEMS = 900;
+    /** A search with fewer Pixabay hits than this is "thin": Openverse results are added (and shown first). */
+    private static final int THIN_HITS = 60;
 
     public static final class State {
         public final FeedSpec spec;
@@ -47,6 +50,8 @@ public class FeedViewModel extends AndroidViewModel {
     private final HashSet<String> seen = new HashSet<>();
     private final HashMap<String, Integer> nextPage = new HashMap<>();
     private final HashSet<String> exhausted = new HashSet<>();
+    /** Pixabay keys whose results were thin, so the feed continues with Openverse after Pixabay runs out. */
+    private final HashSet<String> thin = new HashSet<>();
     private boolean loading, end;
     private String error;
     private int generation;
@@ -100,6 +105,7 @@ public class FeedViewModel extends AndroidViewModel {
         seen.clear();
         nextPage.clear();
         exhausted.clear();
+        thin.clear();
         loading = false;
         end = false;
         error = null;
@@ -120,12 +126,24 @@ public class FeedViewModel extends AndroidViewModel {
         final FeedSpec forSpec = spec;
         AppExecutors.io(() -> {
             PixabayClient.Page page = null;
+            PixabayClient.Page extra = null; // Openverse results blended into a thin first Pixabay page
             String failure = null;
             boolean permanent = false;
             try {
-                page = PixabayClient.hasKey()
-                        ? PixabayClient.search(getApplication(), req.query, req.category, req.color, req.page, req.label)
-                        : CommonsClient.search(getApplication(), req.query, req.color, req.page, req.label);
+                if (req.openverse) {
+                    page = OpenverseClient.search(getApplication(), req.query, req.page, req.label);
+                } else if (PixabayClient.hasKey()) {
+                    page = PixabayClient.search(getApplication(), req.query, req.category, req.color, req.page, req.label);
+                    if (req.openverseOk && req.page == 1 && page.totalHits < THIN_HITS) {
+                        try {
+                            extra = OpenverseClient.search(getApplication(), req.query, 1, req.label);
+                        } catch (Exception ignored) {
+                            // Openverse is a bonus; still show whatever Pixabay found.
+                        }
+                    }
+                } else {
+                    page = CommonsClient.search(getApplication(), req.query, req.color, req.page, req.label);
+                }
             } catch (PixabayClient.FeedException e) {
                 failure = e.getMessage();
                 permanent = e.permanent;
@@ -133,6 +151,7 @@ public class FeedViewModel extends AndroidViewModel {
                 failure = "Something went wrong loading images.";
             }
             final PixabayClient.Page result = page;
+            final PixabayClient.Page bonus = extra;
             final String err = failure;
             final boolean fatal = permanent;
             AppExecutors.main(() -> {
@@ -146,15 +165,25 @@ public class FeedViewModel extends AndroidViewModel {
                 }
                 nextPage.put(req.key, req.page + 1);
                 if (result.pins.isEmpty() || req.page * PixabayClient.PER_PAGE >= Math.min(result.totalHits, 500)) exhausted.add(req.key);
+                ArrayList<Pin> incoming = new ArrayList<>();
+                if (bonus != null) {
+                    // Thin Pixabay search: show Openverse's (more relevant) matches first, then continue with Openverse.
+                    thin.add(req.key);
+                    String ov = openverseKey(req.query);
+                    nextPage.put(ov, 2);
+                    if (bonus.pins.isEmpty() || PixabayClient.PER_PAGE >= bonus.totalHits) exhausted.add(ov);
+                    incoming.addAll(bonus.pins);
+                }
+                incoming.addAll(result.pins);
                 int added = 0;
-                for (Pin p : result.pins) {
+                for (Pin p : incoming) {
                     if (p.id.equals(forSpec.exclude) || repo.isHidden(p.id) || !seen.add(p.id)) continue;
                     p.fromSpark = forSpec.mode == FeedSpec.Mode.SPARK;
                     PinCache.put(p);
                     items.add(p);
                     added++;
                 }
-                if (items.size() >= MAX_ITEMS || (isSingleQuery() && exhausted.contains(req.key))) end = true;
+                if (items.size() >= MAX_ITEMS || (isSingleQuery() && nextRequest() == null)) end = true;
                 publish();
                 // A page made entirely of duplicates would stall infinite scroll; fetch the next one.
                 if (added == 0 && !end) loadMore();
@@ -169,7 +198,13 @@ public class FeedViewModel extends AndroidViewModel {
     private static final class Request {
         String key, query, category, color, label;
         int page;
+        /** Fetch this page from Openverse instead of Pixabay. */
+        boolean openverse;
+        /** A plain text search where Openverse may fill in for thin Pixabay results. */
+        boolean openverseOk;
     }
+
+    private static String openverseKey(String query) { return "openverse|" + query; }
 
     private Request nextRequest() {
         Request r = new Request();
@@ -209,7 +244,16 @@ public class FeedViewModel extends AndroidViewModel {
         // An empty query is fine when browsing purely by color.
         if (r.query.trim().isEmpty() && r.color.isEmpty()) return null;
         r.key = r.query + "|" + r.category + "|" + r.color;
-        if (exhausted.contains(r.key)) return null;
+        // Openverse has no color filter, so only plain text searches (and "more like this") use it.
+        r.openverseOk = (spec.mode == FeedSpec.Mode.SEARCH || spec.mode == FeedSpec.Mode.RELATED)
+                && r.color.isEmpty() && !r.query.trim().isEmpty() && PixabayClient.hasKey();
+        if (exhausted.contains(r.key)) {
+            // Pixabay ran out on a thin search: keep going with Openverse.
+            String ov = openverseKey(r.query);
+            if (!r.openverseOk || !thin.contains(r.key) || exhausted.contains(ov)) return null;
+            r.key = ov;
+            r.openverse = true;
+        }
         Integer page = nextPage.get(r.key);
         if (page == null) {
             // Start mixed feeds at a random page so "refresh" brings genuinely new images.

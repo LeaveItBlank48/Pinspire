@@ -38,10 +38,14 @@ public final class Ui {
             iv.setImageDrawable(new AbstractArtDrawable(p.color));
             return;
         }
+        boolean hasFallback = p.remote && p.fullUrl != null && p.fullUrl.startsWith("https://") && !p.fullUrl.equals(uri);
         Glide.with(iv)
                 .load(com.example.pinspire.data.ImageModels.of(uri))
                 .placeholder(new ColorDrawable(p.remote ? color(iv.getContext(), R.color.surface2) : base))
-                .error(new AbstractArtDrawable(p.color))
+                // Some thumbnail services (e.g. Openverse) 404 now and then: fall back to the original image.
+                .error(hasFallback
+                        ? Glide.with(iv).load(com.example.pinspire.data.ImageModels.of(p.fullUrl)).error(new AbstractArtDrawable(p.color))
+                        : Glide.with(iv).load(new AbstractArtDrawable(p.color)))
                 .transition(DrawableTransitionOptions.withCrossFade(160))
                 .into(iv);
     }

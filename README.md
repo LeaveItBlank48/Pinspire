@@ -55,6 +55,7 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 
 ## Image sources
 - **Pixabay** (recommended) — add your key to `local.properties` (see `PIXABAY_SETUP.md`). Responses are cached for 24 hours as Pixabay requires.
+- **Openverse** (automatic, no key) — for specific searches (K-pop, people, fandoms, events) where Pixabay's stock library has little or nothing. When a text search returns fewer than 60 Pixabay hits, Openverse's openly licensed images (Flickr, Wikimedia and more) are shown first, and scrolling continues with more Openverse results. Openverse has no color filter, so color-filtered searches stay Pixabay-only. Anonymous use is rate limited and capped at about 240 results per search.
 - **No key? It still works.** Without a key, Pinspire uses **Wikimedia Commons** (free, no key). Results there are more varied/archival. Every image shows creator and license; check them before reusing an image.
 
 Saved images are downloaded into private app storage, so boards keep working offline and after remote URLs expire.
@@ -97,7 +98,7 @@ Minimum Android 7.0 (API 24).
 ```
 app/src/main/java/com/example/pinspire/
   MainActivity.java          tabs, back stack, navigation, snackbars
-  data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient,
+  data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient,
                              ImageStore (files, gallery, share), Palettes (Color DNA), Discovery (categories, sparks),
                              AuthManager (Firebase Auth: email/password, Google, sign-out)
   ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account screens,
