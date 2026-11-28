@@ -1,0 +1,42 @@
+# Pinspire — Firebase setup (for login)
+
+Pinspire runs without this. Login stays off until it's set up, and the Account tab says so. Follow these steps to turn on **email/password** and **Continue with Google**.
+
+## 1. Create the project and register the app
+1. Go to https://console.firebase.google.com and create a project (the free **Spark** plan is enough).
+2. Add an **Android** app with package name **`com.jawshiwu.pinspire`**. It must match `applicationId` in `app/build.gradle`.
+3. Skip the "Add Firebase SDK" step. The project already includes the Google services plugin and Firebase Auth.
+
+## 2. Turn on sign-in methods
+1. Left menu: **Security → Authentication** (or search "Authentication"). Click **Get started** if shown.
+2. **Sign-in method** tab:
+   - **Email/Password** → Enable → Save
+   - **Google** → Enable, choose a project support email → Save
+
+## 3. Add your signing fingerprints (needed for Google sign-in)
+Get them from your debug keystore:
+
+```powershell
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+```
+
+Then go to **⚙ Project settings → General → Your apps → Pinspire → Add fingerprint** and add:
+- **SHA-1** (required for Google sign-in)
+- **SHA-256** (optional; used by App Check and app links)
+
+Firebase works out the type from the fingerprint's length. Each PC has its own debug keystore, and a release build has its own key too. Add the fingerprints for each one.
+
+## 4. Download the config file (do this last)
+1. On the same **Your apps** card, download **google-services.json**.
+2. Put it in the **`app/`** folder (next to `app/build.gradle`).
+3. Rebuild and install.
+
+Download it **after** steps 2–3. The file only includes the Google sign-in client (`oauth_client` with `client_type: 3`) if Google was enabled first. A file with `"oauth_client": []` means Google sign-in isn't set up yet. In that case Pinspire hides the *Continue with Google* button.
+
+`app/google-services.json` is in `.gitignore`, so it isn't committed.
+
+## Troubleshooting
+- **Account tab says sign-in isn't set up:** `app/google-services.json` was missing when the app was built.
+- **Build error "No matching client found for package name":** the package in `google-services.json` doesn't match `applicationId`.
+- **Google sign-in fails:** check that the SHA-1 for the key that signed the APK is added in Firebase. Changes can take a few minutes to take effect.
+- **See who signed up:** Firebase console → **Security → Authentication → Users**.
