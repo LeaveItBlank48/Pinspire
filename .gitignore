@@ -10,3 +10,5 @@ local.properties
 # Signing files
 *.jks
 *.keystore
+# Firebase config (project-specific)
+app/google-services.json
