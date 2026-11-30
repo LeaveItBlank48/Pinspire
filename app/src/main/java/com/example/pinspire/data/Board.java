@@ -19,7 +19,7 @@ public class Board {
 
     public Board(String name) { this.name = name; }
 
-    JSONObject toJson() throws Exception {
+    public JSONObject toJson() throws Exception {
         JSONObject j = new JSONObject();
         j.put("name", name);
         j.put("saved", new JSONArray(pins));
@@ -29,7 +29,7 @@ public class Board {
         return j;
     }
 
-    static Board fromJson(JSONObject j) {
+    public static Board fromJson(JSONObject j) {
         String name = j.optString("name", "").trim();
         if (name.isEmpty()) return null;
         Board b = new Board(name);

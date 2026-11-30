@@ -78,7 +78,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Your boards and pins stay on this phone either way."
+                    android:text="Log in to back up and sync your boards across phones."
                     android:textColor="@color/muted" />
 
                 <TextView

@@ -89,6 +89,27 @@ public final class PixabayClient {
         return new Page(out, data.optInt("totalHits", 0));
     }
 
+    /**
+     * Fresh image URL for a Pixabay image id (its URLs expire), used when restoring synced pins
+     * on another phone. Returns null if it can't be found.
+     */
+    @androidx.annotation.Nullable
+    public static String freshImageUrl(Context c, long id) {
+        if (!hasKey() || id <= 0) return null;
+        try {
+            JSONObject data = fetch(c, "id=" + id);
+            JSONArray hits = data.optJSONArray("hits");
+            JSONObject hit = hits == null ? null : hits.optJSONObject(0);
+            if (hit == null) return null;
+            String large = hit.optString("largeImageURL", "");
+            if (large.startsWith("https://")) return large;
+            String web = hit.optString("webformatURL", "");
+            return web.startsWith("https://") ? web : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static String titleFrom(String tags) {
         String first = tags.isEmpty() ? "" : tags.split(",")[0].trim();
         if (first.isEmpty()) return "Photo inspiration";

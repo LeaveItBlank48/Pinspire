@@ -23,6 +23,7 @@ import com.example.pinspire.R;
 import com.example.pinspire.data.AppExecutors;
 import com.example.pinspire.data.AppSettings;
 import com.example.pinspire.data.AuthManager;
+import com.example.pinspire.data.CloudSync;
 import com.example.pinspire.data.PinRepository;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
@@ -36,6 +37,7 @@ public class SettingsFragment extends Fragment {
     private LinearLayout content;
     private View progress;
     private TextView cacheRow;
+    @Nullable private TextView syncRow;
 
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
@@ -49,19 +51,38 @@ public class SettingsFragment extends Fragment {
         progress = v.findViewById(R.id.progress);
         v.findViewById(R.id.back).setOnClickListener(x -> ((MainActivity) requireActivity()).goBack());
         auth.user().observe(getViewLifecycleOwner(), u -> build(u));
+        CloudSync.get(requireContext()).status().observe(getViewLifecycleOwner(), s -> {
+            if (syncRow != null && syncRow.getTag() instanceof TextView) ((TextView) syncRow.getTag()).setText(syncText());
+        });
+    }
+
+    private String syncText() {
+        CloudSync sync = CloudSync.get(requireContext());
+        String s = sync.status().getValue();
+        if (s != null && !s.isEmpty() && !"Synced".equals(s)) return s;
+        long t = sync.lastSynced();
+        if (t == 0) return "Boards and pins back up to your account. Tap to sync now";
+        if (System.currentTimeMillis() - t < 60_000) return "Synced just now. Tap to sync again";
+        return "Synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(),
+                android.text.format.DateUtils.MINUTE_IN_MILLIS) + ". Tap to sync now";
     }
 
     private void build(@Nullable FirebaseUser u) {
         content.removeAllViews();
+        syncRow = null;
         Context c = requireContext();
 
         section("Account");
         if (u == null) {
-            row("Log in or create an account", "Optional. Your boards stay on this phone either way.",
+            row("Log in or create an account", "Optional. Back up your boards and sync them across phones.",
                     x -> ((MainActivity) requireActivity()).openAccount());
         } else {
             String name = TextUtils.isEmpty(u.getDisplayName()) ? "Add your name" : u.getDisplayName();
             row("Edit profile", name, x -> editProfile(u));
+            syncRow = row("Cloud sync", syncText(), x -> {
+                CloudSync.get(requireContext()).syncNow();
+                MainActivity.notify("Syncing your boards…", null, null);
+            });
             if (auth.usesPassword()) row("Change password", null, x -> changePassword());
             row("Log out", u.getEmail(), x -> {
                 auth.signOut();
@@ -160,7 +181,7 @@ public class SettingsFragment extends Fragment {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView msg = new TextView(c);
-        msg.setText("This permanently deletes your Pinspire account and anything saved to it online. It can't be undone."
+        msg.setText("This permanently deletes your Pinspire account and the boards and photos backed up to it. It can't be undone."
                 + (needsPassword ? "\n\nEnter your password to confirm." : "\n\nYou'll be asked to choose your Google account to confirm."));
         msg.setTextColor(Ui.color(c, R.color.muted));
         box.addView(msg);

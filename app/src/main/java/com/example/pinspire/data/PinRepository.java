@@ -70,6 +70,71 @@ public final class PinRepository {
     private void changed() {
         persist();
         changes.setValue(++version);
+        localChanged();
+    }
+
+    // ---------- Cloud sync hooks ----------
+
+    @Nullable private Runnable onLocalChange;
+
+    /** Called after any change made on this phone (cloud sync pushes it). */
+    public void setOnLocalChange(@Nullable Runnable r) { onLocalChange = r; }
+
+    private void localChanged() { if (onLocalChange != null) onLocalChange.run(); }
+
+    /** Copies of every stored pin and board, for cloud sync to serialize. */
+    public List<Pin> allPins() {
+        ArrayList<Pin> out = new ArrayList<>();
+        for (Pin p : pins) out.add(p.copy());
+        return out;
+    }
+
+    public List<Board> allBoards() {
+        ArrayList<Board> out = new ArrayList<>();
+        for (Board b : boards) {
+            Board c = new Board(b.name);
+            c.description = b.description; c.createdAt = b.createdAt; c.studio = b.studio;
+            c.pins.addAll(b.pins);
+            out.add(c);
+        }
+        return out;
+    }
+
+    /**
+     * Replaces the library with synced data. Image files no longer used by any pin are deleted.
+     * Doesn't trigger a cloud push (the data came from the cloud).
+     */
+    public void replaceLibrary(List<Pin> newPins, List<Board> newBoards) {
+        LinkedHashSet<String> keep = new LinkedHashSet<>();
+        for (Pin p : newPins) { keep.addAll(p.images); keep.add(p.uri); }
+        for (Pin p : pins) {
+            for (String img : p.images) if (!keep.contains(img)) ImageStore.deletePrivate(app, img);
+            if (!keep.contains(p.uri)) ImageStore.deletePrivate(app, p.uri);
+        }
+        pins.clear();
+        pins.addAll(newPins);
+        boards.clear();
+        boards.addAll(newBoards);
+        if (boards.isEmpty()) {
+            Board fav = new Board("Favorites");
+            fav.createdAt = System.currentTimeMillis();
+            boards.add(fav);
+        }
+        persist();
+        changes.setValue(++version);
+    }
+
+    /** Points a pin at image files downloaded by cloud sync. */
+    public void setPinImages(String id, List<String> images, int width, int height) {
+        Pin p = find(id);
+        if (p == null) return;
+        p.images.clear();
+        p.images.addAll(images);
+        p.uri = images.isEmpty() ? "" : images.get(0);
+        if (width > 0) { p.width = width; p.height = height; }
+        persist();
+        changes.setValue(++version);
+        localChanged();
     }
 
     // ---------- Queries ----------
@@ -257,9 +322,10 @@ public final class PinRepository {
 
     // ---------- Created pins ----------
 
+    /** Ids are random so pins created on different phones never collide when synced. */
     public String newId() {
         String id;
-        do { id = "p" + (nextId++); } while (find(id) != null);
+        do { id = "p-" + java.util.UUID.randomUUID().toString().substring(0, 12); } while (find(id) != null);
         return id;
     }
 
@@ -281,6 +347,7 @@ public final class PinRepository {
         stored.note = note == null ? "" : note.trim();
         p.note = stored.note;
         persist();
+        localChanged();
     }
 
     public void deletePin(Pin p) {
