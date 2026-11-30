@@ -20,6 +20,20 @@
             android:contentDescription="Back"
             android:src="@drawable/ic_back"
             app:tint="@color/ink" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/settings"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Settings"
+            android:src="@drawable/ic_settings"
+            app:tint="@color/ink" />
     </LinearLayout>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -64,7 +78,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Your boards and pins stay on this phone either way."
+                    android:text="Log in to back up and sync your boards across phones."
                     android:textColor="@color/muted" />
 
                 <TextView

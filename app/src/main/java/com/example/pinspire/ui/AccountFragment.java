@@ -81,6 +81,7 @@ public class AccountFragment extends Fragment {
         boolean isTab = getArguments() != null && getArguments().getBoolean(ARG_TAB);
         back.setVisibility(isTab ? View.GONE : View.VISIBLE);
         back.setOnClickListener(x -> ((MainActivity) requireActivity()).goBack());
+        v.findViewById(R.id.settings).setOnClickListener(x -> ((MainActivity) requireActivity()).openSettings());
 
         boolean configured = auth.isConfigured();
         v.findViewById(R.id.not_configured).setVisibility(configured ? View.GONE : View.VISIBLE);
@@ -126,7 +127,7 @@ public class AccountFragment extends Fragment {
 
     private void applyMode() {
         title.setText(signUp ? "Create your account" : "Log in to Pinspire");
-        subtitle.setText(signUp ? "Free, and your boards stay on this phone." : "Your boards and pins stay on this phone either way.");
+        subtitle.setText(signUp ? "Free. Your boards back up and sync to every phone you log in on." : "Log in to back up and sync your boards across phones.");
         nameLayout.setVisibility(signUp ? View.VISIBLE : View.GONE);
         forgot.setVisibility(signUp ? View.GONE : View.VISIBLE);
         submit.setText(signUp ? "Create account" : "Log in");

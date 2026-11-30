@@ -82,7 +82,7 @@ public class Pin {
         return p;
     }
 
-    JSONObject toJson() throws Exception {
+    public JSONObject toJson() throws Exception {
         JSONObject j = new JSONObject();
         j.put("id", id);
         j.put("title", title);
@@ -107,7 +107,7 @@ public class Pin {
         return j;
     }
 
-    static Pin fromJson(JSONObject j) {
+    public static Pin fromJson(JSONObject j) {
         String id = j.optString("id", "");
         if (id.isEmpty()) return null;
         Pin p = new Pin(id);

@@ -74,6 +74,62 @@ public final class ImageStore {
         return target;
     }
 
+    /** Stores image bytes (e.g. a photo restored from cloud sync) in private storage. */
+    public static File saveBytes(Context c, byte[] bytes, @androidx.annotation.Nullable String name) throws IOException {
+        String file = name == null ? UUID.randomUUID().toString() : name.replaceAll("[^A-Za-z0-9_.-]", "_");
+        File target = new File(dir(c, LOCAL_DIR), file + ".jpg");
+        try (OutputStream out = new FileOutputStream(target)) { out.write(bytes); }
+        if (!isDecodable(target)) { target.delete(); throw new IOException("Synced photo is not a valid image"); }
+        return target;
+    }
+
+    /** True if a stored uri's file is present on this phone (http and other uris count as present). */
+    public static boolean exists(String uri) {
+        if (uri == null || !uri.startsWith("file://")) return true;
+        String path = Uri.parse(uri).getPath();
+        return path != null && new File(path).length() > 0;
+    }
+
+    /**
+     * Resized JPEG of a private image for cloud sync: longest side at most {@code maxSide}px and
+     * under {@code maxBytes}, lowering quality as needed. Returns null if the image can't be read.
+     */
+    @androidx.annotation.Nullable
+    public static byte[] compressForCloud(Context c, String uri, int maxSide, int maxBytes) {
+        try {
+            String path = Uri.parse(uri).getPath();
+            if (path == null) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeFile(path, o);
+            if (bmp == null) return null;
+            int longest = Math.max(bmp.getWidth(), bmp.getHeight());
+            if (longest > maxSide) {
+                float s = maxSide / (float) longest;
+                Bitmap scaled = Bitmap.createScaledBitmap(bmp, Math.round(bmp.getWidth() * s), Math.round(bmp.getHeight() * s), true);
+                if (scaled != bmp) bmp.recycle();
+                bmp = scaled;
+            }
+            byte[] out = null;
+            for (int q = 82; q >= 40; q -= 10) {
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.JPEG, q, buf);
+                out = buf.toByteArray();
+                if (out.length <= maxBytes) break;
+            }
+            bmp.recycle();
+            return out != null && out.length <= maxBytes ? out : null;
+        } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
     /** True if the uri points to a file we own (and may delete). */
     public static boolean isPrivate(Context c, String uri) {
         if (uri == null || !uri.startsWith("file://")) return false;

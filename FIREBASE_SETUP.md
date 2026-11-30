@@ -35,8 +35,18 @@ Download it **after** steps 2–3. The file only includes the Google sign-in cli
 
 `app/google-services.json` is in `.gitignore`, so it isn't committed.
 
+## 5. Create the Firestore database (for cloud sync)
+1. Left menu: **Databases & Storage → Firestore Database → Create database**.
+2. Keep **Standard edition**, pick a location near you, choose **Start in production mode**, then **Create**.
+3. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules), and click **Publish**. These rules let each user read and write only their own data.
+
+No extra config file is needed: the app uses the same `google-services.json`. Cloud sync works on the free **Spark** plan (photos are stored compressed in Firestore, not Cloud Storage).
+
 ## Troubleshooting
 - **Account tab says sign-in isn't set up:** `app/google-services.json` was missing when the app was built.
 - **Build error "No matching client found for package name":** the package in `google-services.json` doesn't match `applicationId`.
 - **Google sign-in fails:** check that the SHA-1 for the key that signed the APK is added in Firebase. Changes can take a few minutes to take effect.
 - **See who signed up:** Firebase console → **Security → Authentication → Users**.
+- **Settings shows "Sync paused: the Firestore database hasn't been created yet":** do step 5.
+- **"Sync paused: the database rules don't allow access":** publish the rules from `firestore.rules`.
+- **See synced data:** Firebase console → **Firestore Database → Data → users**.

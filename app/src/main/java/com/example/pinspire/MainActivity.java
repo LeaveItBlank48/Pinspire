@@ -26,6 +26,7 @@ import com.example.pinspire.ui.DiscoverFragment;
 import com.example.pinspire.ui.PinDetailFragment;
 import com.example.pinspire.ui.SaveSheet;
 import com.example.pinspire.ui.SearchFragment;
+import com.example.pinspire.ui.SettingsFragment;
 import com.example.pinspire.ui.StudioFragment;
 import com.example.pinspire.ui.feed.FeedSpec;
 import com.example.pinspire.ui.feed.FeedViewModel;
@@ -181,6 +182,8 @@ public class MainActivity extends AppCompatActivity {
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));
     }
+
+    public void openSettings() { push(new SettingsFragment()); }
 
     public void openAccount() { nav.setSelectedItemId(R.id.tab_account); }
 

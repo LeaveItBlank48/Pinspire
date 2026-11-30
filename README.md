@@ -51,13 +51,15 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 - Title, description, tags, topic, save straight to a board
 - Edit / delete your own pins
 
-**Account** (optional login, powered by Firebase Authentication)
+**Account & settings** (optional login, powered by Firebase)
 - *Account* tab in the bottom bar, reachable from every screen
 - Create an account with email + password (optional name), log in, *Forgot password?* reset emails
 - Email verification with *Resend email*
 - **Continue with Google** (one-tap via Android Credential Manager)
 - Signed-in view with profile photo or initial, name, email, and *Log out*
-- Login is optional: everything works without an account, and boards/pins stay on the device either way
+- Login is optional: everything works without an account
+- **Cloud sync:** while logged in, boards, saved pins, notes and pins you created back up to your account and sync to every phone you log in on
+- **Settings** (gear on the Account tab): edit profile, change password, cloud sync status / *Sync now*, log out, **delete account**, theme (system / light / dark), clear search history, reset recommendations, clear image cache, version and image sources
 
 ## Image sources
 - **Pixabay** (recommended) — add your key to `local.properties` (see `PIXABAY_SETUP.md`). Responses are cached for 24 hours as Pixabay requires.
@@ -71,6 +73,11 @@ Login uses **Firebase Authentication** (email/password and Google). The app read
 
 - **No config file? It still builds.** The Google services plugin is only applied when `app/google-services.json` exists. Without it, the app runs normally and the Account tab says sign-in isn't set up.
 - **Continue with Google** only appears when the config includes Google sign-in (enable Google in Firebase and add your SHA-1 *before* downloading the file).
+
+**Cloud sync (Firestore).** `users/{uid}` stores the library as JSON (the same format as on the phone); `users/{uid}/images/{key}` stores pins you created as compressed JPEGs (max 1080px, under 750 KB), so it works on the free Spark plan without Cloud Storage. Saved web images aren't uploaded: other phones re-download them from their source (Pixabay pins are looked up again by id, since their URLs expire).
+- The first time an account is used on a phone, the phone's boards and the account's are **merged**. After that, the newest change wins: edits push automatically, and edits made on another phone replace the local library.
+- **Delete account** removes the synced data from Firestore before deleting the login, and can also erase the phone's boards.
+- Access is limited to each user's own data by [`firestore.rules`](firestore.rules).
 
 Step-by-step setup: see [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md).
 
@@ -106,15 +113,17 @@ app/src/main/java/com/example/pinspire/
   MainActivity.java          tabs, back stack, navigation, snackbars
   data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient,
                              ImageStore (files, gallery, share), Palettes (Color DNA), Discovery (categories, sparks),
-                             AuthManager (Firebase Auth: email/password, Google, sign-out)
-  ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account screens,
+                             AuthManager (Firebase Auth: sign-in, profile, password, delete account),
+                             CloudSync (Firestore backup/sync), AppSettings (theme, caches)
+  ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account / Settings screens,
                              ColorLens (CameraX live palette), SaveSheet, PinActions, Dialogs, ColorRow
   ui/feed/                   FeedViewModel (paging), FeedController (grid wiring), adapters
   ui/widget/                 RatioImageView, MoodCanvasView (studio canvas), AbstractArtDrawable
 ```
 
 ## Limitations
-- Accounts don't sync data yet: boards and pins live on the device (back up before uninstalling). Cloud sync (e.g. Firestore) is a planned next step.
+- Sync is "newest change wins" after the first merge: editing the same library on two phones at the same moment can drop one of the edits. Search history and recommendations stay on each phone.
+- Logging out keeps the boards on the phone; if a different account logs in next, those boards are merged into that account.
 - Google sign-in is set up for the debug signing key; a release build needs its own SHA-1/SHA-256 added in Firebase.
 - A Pixabay key in an APK can be extracted; a public release should proxy API calls through a server.
 - Personalization is a simple on-device heuristic, not machine learning.
