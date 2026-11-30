@@ -10,6 +10,7 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 | Color | — | — | **Color DNA** on every pin, browse & filter by color, tap a swatch to copy its hex or find ideas in that shade |
 | Boards | Grid of pins | Grid of saves | **Board mood strip** (blended palette) + **Moodboard Studio**: free-form collage you can drag, pinch, rotate, recolor, then save or share as an image |
 | Habit | Notifications | — | **Daily Spark**: one shared creative theme per day, with a streak for saving an idea from it |
+| Camera | Lens (find similar objects) | — | **Color Lens**: point the camera at anything and get its live palette, then find ideas in those colors |
 
 ## Features
 
@@ -30,6 +31,11 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 - **Private notes** on saved pins
 - *More like this* related grid
 - *Not interested* removes it and tunes your For you feed
+
+**Color Lens** (camera icon on Discover)
+- Live camera palette: the 5 main colors inside the frame update as you move
+- *Capture* freezes the photo and palette; tap a color to find ideas in that shade, long-press to copy its hex code
+- Frames are analyzed on the phone and never saved or uploaded; camera permission is asked the first time
 
 **Search**
 - Recent searches, browse by color, idea chips, today's spark
@@ -110,7 +116,7 @@ app/src/main/java/com/example/pinspire/
                              AuthManager (Firebase Auth: sign-in, profile, password, delete account),
                              CloudSync (Firestore backup/sync), AppSettings (theme, caches)
   ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account / Settings screens,
-                             SaveSheet, PinActions, Dialogs, ColorRow
+                             ColorLens (CameraX live palette), SaveSheet, PinActions, Dialogs, ColorRow
   ui/feed/                   FeedViewModel (paging), FeedController (grid wiring), adapters
   ui/widget/                 RatioImageView, MoodCanvasView (studio canvas), AbstractArtDrawable
 ```

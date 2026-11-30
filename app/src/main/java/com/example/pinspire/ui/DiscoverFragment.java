@@ -75,6 +75,7 @@ public class DiscoverFragment extends Fragment {
         streak = view.findViewById(R.id.streak);
         view.findViewById(R.id.logo).setOnClickListener(v -> main.freshHome());
         view.findViewById(R.id.search_button).setOnClickListener(v -> main.selectTab(R.id.tab_search));
+        view.findViewById(R.id.lens_button).setOnClickListener(v -> main.openColorLens());
 
         // Your own creations lead the default home feed.
         feed = new FeedController(this, list, refresh, header, vm, spec -> {

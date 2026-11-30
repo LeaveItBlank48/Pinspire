@@ -27,26 +27,30 @@ public final class Palettes {
         Context app = c.getApplicationContext();
         com.bumptech.glide.request.FutureTarget<Bitmap> target = Glide.with(app).asBitmap().load(ImageModels.of(uri)).submit(120, 120);
         try {
-            Bitmap bmp = target.get();
-            Palette palette = Palette.from(bmp).maximumColorCount(16).generate();
-            List<Palette.Swatch> swatches = new ArrayList<>(palette.getSwatches());
-            Collections.sort(swatches, (a, b) -> b.getPopulation() - a.getPopulation());
-            ArrayList<Integer> picked = new ArrayList<>();
-            for (Palette.Swatch s : swatches) {
-                int rgb = s.getRgb() | 0xff000000;
-                boolean close = false;
-                for (int p : picked) if (distance(p, rgb) < 38) { close = true; break; }
-                if (!close) picked.add(rgb);
-                if (picked.size() == 5) break;
-            }
-            int[] out = new int[picked.size()];
-            for (int i = 0; i < out.length; i++) out[i] = picked.get(i);
-            return out;
+            return fromBitmap(target.get());
         } catch (Exception e) {
             return new int[0];
         } finally {
             Glide.with(app).clear(target);
         }
+    }
+
+    /** Up to five dominant, clearly different colors of a (small) bitmap, most common first. */
+    public static int[] fromBitmap(Bitmap bmp) {
+        Palette palette = Palette.from(bmp).maximumColorCount(16).generate();
+        List<Palette.Swatch> swatches = new ArrayList<>(palette.getSwatches());
+        Collections.sort(swatches, (a, b) -> b.getPopulation() - a.getPopulation());
+        ArrayList<Integer> picked = new ArrayList<>();
+        for (Palette.Swatch s : swatches) {
+            int rgb = s.getRgb() | 0xff000000;
+            boolean close = false;
+            for (int p : picked) if (distance(p, rgb) < 38) { close = true; break; }
+            if (!close) picked.add(rgb);
+            if (picked.size() == 5) break;
+        }
+        int[] out = new int[picked.size()];
+        for (int i = 0; i < out.length; i++) out[i] = picked.get(i);
+        return out;
     }
 
     private static double distance(int a, int b) {

@@ -20,6 +20,7 @@ import com.example.pinspire.data.PinRepository;
 import com.example.pinspire.ui.AccountFragment;
 import com.example.pinspire.ui.BoardDetailFragment;
 import com.example.pinspire.ui.BoardsFragment;
+import com.example.pinspire.ui.ColorLensFragment;
 import com.example.pinspire.ui.CreateFragment;
 import com.example.pinspire.ui.DiscoverFragment;
 import com.example.pinspire.ui.PinDetailFragment;
@@ -175,6 +176,8 @@ public class MainActivity extends AppCompatActivity {
     public void openBoard(String name) { push(BoardDetailFragment.newInstance(name)); }
 
     public void openStudio(String board) { push(StudioFragment.newInstance(board)); }
+
+    public void openColorLens() { push(new ColorLensFragment()); }
 
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));
