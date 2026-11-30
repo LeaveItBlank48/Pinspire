@@ -127,7 +127,7 @@ public class AccountFragment extends Fragment {
 
     private void applyMode() {
         title.setText(signUp ? "Create your account" : "Log in to Pinspire");
-        subtitle.setText(signUp ? "Free, and your boards stay on this phone." : "Your boards and pins stay on this phone either way.");
+        subtitle.setText(signUp ? "Free. Your boards back up and sync to every phone you log in on." : "Log in to back up and sync your boards across phones.");
         nameLayout.setVisibility(signUp ? View.VISIBLE : View.GONE);
         forgot.setVisibility(signUp ? View.GONE : View.VISIBLE);
         submit.setText(signUp ? "Create account" : "Log in");
