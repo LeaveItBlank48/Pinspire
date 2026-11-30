@@ -40,6 +40,15 @@
             android:visibility="gone" />
 
         <ImageButton
+            android:id="@+id/sound_button"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Sound Lens"
+            android:src="@drawable/ic_mic"
+            app:tint="@color/ink" />
+
+        <ImageButton
             android:id="@+id/lens_button"
             android:layout_width="44dp"
             android:layout_height="44dp"
