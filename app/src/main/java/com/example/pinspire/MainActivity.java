@@ -187,6 +187,14 @@ public class MainActivity extends AppCompatActivity {
 
     public void openAccount() { nav.setSelectedItemId(R.id.tab_account); }
 
+    /** Back to the Account tab's main page (the login form when signed out), closing any screens on top. */
+    public void showAccountHome() {
+        FragmentManager fm = getSupportFragmentManager();
+        if (fm.isStateSaved()) return;
+        if (currentTab != R.id.tab_account) { nav.setSelectedItemId(R.id.tab_account); return; }
+        if (fm.getBackStackEntryCount() > 0) fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+    }
+
     public void editPin(String id) { push(CreateFragment.newInstance(id)); }
 
     public void showSaveSheet(Pin p) {
