@@ -42,7 +42,7 @@
             android:background="@drawable/circle_scrim"
             android:contentDescription="Close"
             android:src="@drawable/ic_close"
-            app:tint="#FFFFFF" />
+            app:tint="#1B1B1B" />
 
         <TextView
             android:layout_width="wrap_content"
