@@ -441,7 +441,13 @@ public final class PinRepository {
         if (last == day) return;
         int streak = last == day - 1 ? prefs.getInt("sparkStreak", 0) + 1 : 1;
         prefs.edit().putLong("sparkDay", day).putInt("sparkStreak", streak).apply();
+        sparkSaved.setValue(day);
     }
+
+    private final MutableLiveData<Long> sparkSaved = new MutableLiveData<>();
+
+    /** Fires when today's first Daily Spark idea is saved. */
+    public LiveData<Long> sparkSaves() { return sparkSaved; }
 
     /** Current streak; resets to 0 if yesterday's spark was missed. */
     public int sparkStreak() {
