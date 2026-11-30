@@ -86,6 +86,7 @@ public class SettingsFragment extends Fragment {
             if (auth.usesPassword()) row("Change password", null, x -> changePassword());
             row("Log out", u.getEmail(), x -> {
                 auth.signOut();
+                ((MainActivity) requireActivity()).showAccountHome();
                 MainActivity.notify("Logged out", null, null);
             });
             TextView del = row("Delete account", "Permanently remove your Pinspire account", x -> deleteAccount());
@@ -221,6 +222,8 @@ public class SettingsFragment extends Fragment {
                     if (err == null) {
                         d.dismiss();
                         if (erase.isChecked()) repo.eraseLibrary();
+                        MainActivity main = MainActivity.current();
+                        if (main != null) main.showAccountHome(); // back to the login page
                         MainActivity.notify("Your account was deleted", null, null);
                     } else if (!err.isEmpty()) {
                         if (pwLayout != null) pwLayout.setError(err);
