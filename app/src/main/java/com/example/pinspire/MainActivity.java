@@ -24,6 +24,7 @@ import com.example.pinspire.ui.AccountFragment;
 import com.example.pinspire.ui.BoardDetailFragment;
 import com.example.pinspire.ui.BoardsFragment;
 import com.example.pinspire.ui.ColorLensFragment;
+import com.example.pinspire.ui.DailyGameFragment;
 import com.example.pinspire.ui.FriendSparksFragment;
 import com.example.pinspire.ui.FriendsFragment;
 import com.example.pinspire.ui.GroupBoardFragment;
@@ -249,6 +250,8 @@ public class MainActivity extends AppCompatActivity {
     public void openFriendSparks() { push(new FriendSparksFragment()); }
 
     public void openGroupBoard(String id) { push(GroupBoardFragment.newInstance(id)); }
+
+    public void openDailyGame(String boardId, @Nullable String day) { push(DailyGameFragment.newInstance(boardId, day)); }
 
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));

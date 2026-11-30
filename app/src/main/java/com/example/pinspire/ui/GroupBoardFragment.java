@@ -115,6 +115,27 @@ public class GroupBoardFragment extends Fragment {
     private void showMembers(Social.GroupBoard b, boolean owner) {
         Context c = requireContext();
         membersPanel.removeAllViews();
+
+        // Daily Game entry: today's theme on the board's clock.
+        LinearLayout gameCard = new LinearLayout(c);
+        gameCard.setOrientation(LinearLayout.VERTICAL);
+        gameCard.setBackgroundResource(R.drawable.spark_card_bg);
+        gameCard.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12));
+        TextView gTitle = new TextView(c);
+        gTitle.setText("🎲 Daily Game · " + com.example.pinspire.data.DailyGame.themeFor(com.example.pinspire.data.DailyGame.today(b.tzMin)).title);
+        gTitle.setTextColor(0xFFFFFFFF);
+        gTitle.setTextSize(16);
+        gTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        gameCard.addView(gTitle);
+        TextView gSub = new TextView(c);
+        gSub.setText("Pick the image that fits the theme best (till 6 PM), then vote (till midnight) →");
+        gSub.setTextColor(0xE6FFFFFF);
+        gSub.setTextSize(13);
+        gameCard.addView(gSub);
+        gameCard.setOnClickListener(v -> ((MainActivity) requireActivity()).openDailyGame(b.id, null));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+        glp.setMargins(Ui.dp(c, 12), Ui.dp(c, 12), Ui.dp(c, 12), 0);
+        membersPanel.addView(gameCard, glp);
         LinearLayout avatars = new LinearLayout(c);
         avatars.setOrientation(LinearLayout.HORIZONTAL);
         avatars.setGravity(Gravity.CENTER_VERTICAL);

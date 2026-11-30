@@ -70,6 +70,40 @@ service cloud.firestore {
         allow read, write: if signedIn()
           && me() in get(/databases/$(database)/documents/sharedBoards/$(boardId)).data.members;
       }
+
+      // Daily Game. Deadlines use the server clock: picks stay hidden until submitEnd (6 PM),
+      // voting runs until voteEnd (midnight), and the result can be saved once afterwards.
+      match /rounds/{day} {
+        function boardData() { return get(/databases/$(database)/documents/sharedBoards/$(boardId)).data; }
+        function member() { return signedIn() && me() in boardData().members; }
+        function roundData() { return get(/databases/$(database)/documents/sharedBoards/$(boardId)/rounds/$(day)).data; }
+        function now() { return request.time.toMillis(); }
+
+        allow read: if member();
+        allow create: if member()
+          && request.resource.data.keys().hasOnly(['theme', 'submitEnd', 'voteEnd'])
+          && request.resource.data.submitEnd < request.resource.data.voteEnd;
+        allow update: if member() && !('result' in resource.data) && now() >= resource.data.voteEnd
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['result']);
+
+        match /entries/{uid} {
+          allow get: if member() && (me() == uid || now() >= roundData().submitEnd);
+          allow list: if member() && now() >= roundData().submitEnd;
+          allow create, update: if member() && me() == uid && now() < roundData().submitEnd;
+          allow delete: if member() && me() == uid;
+        }
+
+        match /votes/{uid} {
+          allow get: if member() && (me() == uid || now() >= roundData().voteEnd);
+          allow list: if member() && now() >= roundData().voteEnd;
+          allow create, update: if member() && me() == uid
+            && now() >= roundData().submitEnd && now() < roundData().voteEnd
+            && request.resource.data.keys().hasOnly(['for'])
+            && request.resource.data.for != me()
+            && exists(/databases/$(database)/documents/sharedBoards/$(boardId)/rounds/$(day)/entries/$(request.resource.data.for));
+          allow delete: if member() && me() == uid;
+        }
+      }
     }
   }
 }
