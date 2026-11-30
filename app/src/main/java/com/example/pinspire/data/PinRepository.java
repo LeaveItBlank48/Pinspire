@@ -339,6 +339,31 @@ public final class PinRepository {
         prefs.edit().remove("recentSearches").apply();
     }
 
+    /** Forgets what For You has learned (interests and hidden pins). */
+    public void resetRecommendations() {
+        interests.clear();
+        hidden.clear();
+        prefs.edit().remove("interests").remove("hidden").apply();
+        changes.setValue(++version);
+    }
+
+    /** Erases every board, saved pin, created pin and their image files on this phone. */
+    public void eraseLibrary() {
+        for (Pin p : pins) {
+            for (String img : p.images) ImageStore.deletePrivate(app, img);
+            ImageStore.deletePrivate(app, p.uri);
+        }
+        pins.clear();
+        boards.clear();
+        pendingSaves.clear();
+        Board fav = new Board("Favorites");
+        fav.createdAt = System.currentTimeMillis();
+        boards.add(fav);
+        prefs.edit().remove("lastBoard").apply();
+        clearRecentSearches();
+        changed();
+    }
+
     // ---------- Daily Spark streak ----------
 
     public static long today() { return TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())); }
