@@ -11,6 +11,7 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 | Boards | Grid of pins | Grid of saves | **Board mood strip** (blended palette) + **Moodboard Studio**: free-form collage you can drag, pinch, rotate, recolor, then save or share as an image |
 | Habit | Notifications | — | **Daily Spark**: one shared creative theme per day, with a streak for saving an idea from it |
 | Camera | Lens (find similar objects) | — | **Color Lens**: point the camera at anything and get its live palette, then find ideas in those colors |
+| Sound | — | — | **Sound Lens**: let it hear a song and it describes the mood and a matching color palette |
 
 ## Features
 
@@ -42,6 +43,11 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 - Live camera palette: the 5 main colors inside the frame update as you move
 - *Capture* freezes the photo and palette; tap a color to find ideas in that shade, long-press to copy its hex code
 - Frames are analyzed on the phone and never saved or uploaded; camera permission is asked the first time
+
+**Sound Lens** (mic icon on Discover)
+- Listens for 8 seconds, then shows the sound's mood (e.g. *Dreamy · calm · soft · hopeful*), tempo, key and a 5-color palette
+- Tap a color for ideas in that shade, long-press to copy it, or *Find ideas with this mood*
+- All on the phone: tempo (onset autocorrelation), loudness, brightness (spectral centroid) and major/minor key (chroma vs key profiles) map to energy and positivity, which pick the mood and colors. No song recognition, no network, nothing recorded or uploaded
 
 **Search**
 - Recent searches, browse by color, idea chips, today's spark
@@ -120,13 +126,13 @@ Minimum Android 7.0 (API 24).
 app/src/main/java/com/example/pinspire/
   MainActivity.java          tabs, back stack, navigation, snackbars
   data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient,
-                             ImageStore (files, gallery, share), Palettes (Color DNA), Discovery (categories, sparks),
+                             ImageStore (files, gallery, share), Palettes (Color DNA), SoundAnalyzer (audio mood), Discovery (categories, sparks),
                              AuthManager (Firebase Auth: sign-in, profile, password, delete account),
                              CloudSync (Firestore backup/sync), Social (friends, group boards, spark picks),
                              SparkReminder (daily notification), DailyGame (group theme game), AppSettings (theme, caches)
   ui/                        Discover / Search / PinDetail / Boards / BoardDetail / GroupBoard / Create / Studio / Account /
                              Settings / Friends / FriendSparks / DailyGame screens,
-                             ColorLens (CameraX live palette), SaveSheet, PinActions, Dialogs, ColorRow
+                             ColorLens (CameraX live palette), SoundLens (mic mood + palette), SaveSheet, PinActions, Dialogs, ColorRow
   ui/feed/                   FeedViewModel (paging), FeedController (grid wiring), adapters
   ui/widget/                 RatioImageView, MoodCanvasView (studio canvas), AbstractArtDrawable
 ```

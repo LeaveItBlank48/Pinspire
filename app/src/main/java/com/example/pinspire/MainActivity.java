@@ -34,6 +34,7 @@ import com.example.pinspire.ui.PinDetailFragment;
 import com.example.pinspire.ui.SaveSheet;
 import com.example.pinspire.ui.SearchFragment;
 import com.example.pinspire.ui.SettingsFragment;
+import com.example.pinspire.ui.SoundLensFragment;
 import com.example.pinspire.ui.StudioFragment;
 import com.example.pinspire.ui.feed.FeedSpec;
 import com.example.pinspire.ui.feed.FeedViewModel;
@@ -252,6 +253,8 @@ public class MainActivity extends AppCompatActivity {
     public void openGroupBoard(String id) { push(GroupBoardFragment.newInstance(id)); }
 
     public void openDailyGame(String boardId, @Nullable String day) { push(DailyGameFragment.newInstance(boardId, day)); }
+
+    public void openSoundLens() { push(new SoundLensFragment()); }
 
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));
