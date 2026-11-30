@@ -19,6 +19,7 @@ import com.example.pinspire.R;
 import com.example.pinspire.data.Board;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.Social;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.shape.ShapeAppearanceModel;
@@ -79,6 +80,23 @@ public class SaveSheet extends BottomSheetDialogFragment {
                     repo.removeFromBoard(pin, b);
                     MainActivity.notify("Removed from " + b.name, "Undo", () -> repo.restoreToBoard(pin, b, index));
                 } else save(pin, b);
+            }));
+        }
+        // Group boards shared with other Pinspire users.
+        List<Social.GroupBoard> groups = Social.get(c).boards().getValue();
+        if (groups != null) for (Social.GroupBoard g : groups) {
+            boolean has = g.contains(pin.id);
+            Pin cover = g.pins.isEmpty() ? null : g.pins.get(0);
+            rows.addView(row(c, cover, "👥 " + g.name, Ui.count(g.pins.size(), "pin", "pins") + " · group board", has, v -> {
+                dismissAllowingStateLoss();
+                Social social = Social.get(c);
+                if (has) social.removePin(g, pin.id, err -> MainActivity.notify(err == null ? "Removed from " + g.name : err, null, null));
+                else {
+                    MainActivity.notify("Adding to " + g.name + "…", null, null);
+                    social.addPin(g, pin, err -> MainActivity.notify(err == null ? "Saved to " + g.name : err,
+                            err == null ? "View" : null,
+                            err == null ? () -> { MainActivity m = MainActivity.current(); if (m != null) m.openGroupBoard(g.id); } : null));
+                }
             }));
         }
         return root;

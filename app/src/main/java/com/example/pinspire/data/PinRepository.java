@@ -303,7 +303,7 @@ public final class PinRepository {
 
     private void onSaved(Pin p) {
         track(p, "save");
-        if (p.fromSpark) markSpark();
+        if (p.fromSpark) { markSpark(); sparkPin.setValue(p.copy()); }
     }
 
     private void rememberBoard(Board b) { prefs.edit().putString("lastBoard", b.name).apply(); }
@@ -445,6 +445,11 @@ public final class PinRepository {
     }
 
     private final MutableLiveData<Long> sparkSaved = new MutableLiveData<>();
+
+    private final MutableLiveData<Pin> sparkPin = new MutableLiveData<>();
+
+    /** Fires with every pin saved from today's Daily Spark (shared with friends). */
+    public LiveData<Pin> sparkPins() { return sparkPin; }
 
     /** Fires when today's first Daily Spark idea is saved. */
     public LiveData<Long> sparkSaves() { return sparkSaved; }

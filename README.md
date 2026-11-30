@@ -32,6 +32,11 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 - *More like this* related grid
 - *Not interested* removes it and tunes your For you feed
 
+**Friends & group boards** (needs an account)
+- **Friends:** everyone gets a friend code like `PIN-7K3Q9X`; entering someone's code makes you friends (Account → Friends). No one can look you up by email
+- **Group boards:** Saved → **+** → *New group board*, then share its invite code; others join with *Join group board*. Every member can add or remove pins; only the owner can rename, remove members or delete it. Pins are stored as compressed images so everyone sees them
+- **Spark with friends:** ideas you save from the Daily Spark are visible to your friends that day ("✦ 2 friends sparked today" on Discover). Turn it off in Settings
+
 **Color Lens** (camera icon on Discover)
 - Live camera palette: the 5 main colors inside the frame update as you move
 - *Capture* freezes the photo and palette; tap a color to find ideas in that shade, long-press to copy its hex code
@@ -77,7 +82,9 @@ Login uses **Firebase Authentication** (email/password and Google). The app read
 **Cloud sync (Firestore).** `users/{uid}` stores the library as JSON (the same format as on the phone); `users/{uid}/images/{key}` stores pins you created as compressed JPEGs (max 1080px, under 750 KB), so it works on the free Spark plan without Cloud Storage. Saved web images aren't uploaded: other phones re-download them from their source (Pixabay pins are looked up again by id, since their URLs expire).
 - The first time an account is used on a phone, the phone's boards and the account's are **merged**. After that, the newest change wins: edits push automatically, and edits made on another phone replace the local library.
 - **Delete account** removes the synced data from Firestore before deleting the login, and can also erase the phone's boards.
-- Access is limited to each user's own data by [`firestore.rules`](firestore.rules).
+- Access is limited by [`firestore.rules`](firestore.rules): your library is yours only; group boards are visible to their members; spark picks to your friends; profiles show only name, photo and friend code.
+
+**Social data (Firestore).** `profiles/{uid}` (+ `friends/`), `codes/{CODE}`, `sharedBoards/{id}` (+ `images/`), `boardCodes/{CODE}`, `sparkSaves/{uid}/days/{day}`. Deleting your account removes your profile, code, friend links and spark picks, deletes group boards you own and leaves the others.
 
 Step-by-step setup: see [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md).
 
@@ -114,8 +121,10 @@ app/src/main/java/com/example/pinspire/
   data/                      Pin, Board, PinRepository (storage), PixabayClient, CommonsClient, OpenverseClient,
                              ImageStore (files, gallery, share), Palettes (Color DNA), Discovery (categories, sparks),
                              AuthManager (Firebase Auth: sign-in, profile, password, delete account),
-                             CloudSync (Firestore backup/sync), AppSettings (theme, caches)
-  ui/                        Discover / Search / PinDetail / Boards / BoardDetail / Create / Studio / Account / Settings screens,
+                             CloudSync (Firestore backup/sync), Social (friends, group boards, spark picks),
+                             SparkReminder (daily notification), AppSettings (theme, caches)
+  ui/                        Discover / Search / PinDetail / Boards / BoardDetail / GroupBoard / Create / Studio / Account /
+                             Settings / Friends / FriendSparks screens,
                              ColorLens (CameraX live palette), SaveSheet, PinActions, Dialogs, ColorRow
   ui/feed/                   FeedViewModel (paging), FeedController (grid wiring), adapters
   ui/widget/                 RatioImageView, MoodCanvasView (studio canvas), AbstractArtDrawable

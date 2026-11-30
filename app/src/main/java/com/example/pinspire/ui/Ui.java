@@ -63,6 +63,29 @@ public final class Ui {
         return v;
     }
 
+    /** Round avatar: the photo if there is one, otherwise the name's first letter. */
+    public static View avatar(Context c, String name, @androidx.annotation.Nullable String photo, int sizeDp) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        android.widget.TextView initial = new android.widget.TextView(c);
+        initial.setBackgroundResource(R.drawable.avatar_bg);
+        initial.setGravity(android.view.Gravity.CENTER);
+        initial.setTextColor(color(c, R.color.spark));
+        initial.setTypeface(null, android.graphics.Typeface.BOLD);
+        initial.setTextSize(sizeDp * 0.42f);
+        String n = name == null ? "" : name.trim();
+        initial.setText(n.isEmpty() ? "?" : n.substring(0, 1).toUpperCase(java.util.Locale.US));
+        f.addView(initial, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (photo != null && photo.startsWith("http")) {
+            com.google.android.material.imageview.ShapeableImageView img = new com.google.android.material.imageview.ShapeableImageView(c);
+            img.setShapeAppearanceModel(com.google.android.material.shape.ShapeAppearanceModel.builder().setAllCornerSizes(dp(c, sizeDp) / 2f).build());
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            Glide.with(img).load(photo).into(img);
+            f.addView(img, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
+        return f;
+    }
+
     /** Fills a horizontal LinearLayout with equal-width color blocks; hides it when empty. */
     public static void moodStrip(LinearLayout strip, int[] colors) {
         strip.removeAllViews();

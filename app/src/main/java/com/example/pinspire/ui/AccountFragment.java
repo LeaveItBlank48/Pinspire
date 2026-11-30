@@ -82,6 +82,7 @@ public class AccountFragment extends Fragment {
         back.setVisibility(isTab ? View.GONE : View.VISIBLE);
         back.setOnClickListener(x -> ((MainActivity) requireActivity()).goBack());
         v.findViewById(R.id.settings).setOnClickListener(x -> ((MainActivity) requireActivity()).openSettings());
+        v.findViewById(R.id.friends).setOnClickListener(x -> ((MainActivity) requireActivity()).openFriends());
 
         boolean configured = auth.isConfigured();
         v.findViewById(R.id.not_configured).setVisibility(configured ? View.GONE : View.VISIBLE);

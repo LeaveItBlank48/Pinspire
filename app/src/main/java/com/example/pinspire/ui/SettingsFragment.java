@@ -25,6 +25,7 @@ import com.example.pinspire.data.AppSettings;
 import com.example.pinspire.data.AuthManager;
 import com.example.pinspire.data.CloudSync;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.Social;
 import com.example.pinspire.data.SparkReminder;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
@@ -85,6 +86,14 @@ public class SettingsFragment extends Fragment {
                 MainActivity.notify("Syncing your boards…", null, null);
             });
             if (auth.usesPassword()) row("Change password", null, x -> changePassword());
+            String code = Social.get(c).myCode().getValue();
+            row("Friends", code == null || code.isEmpty() ? "Add friends with a code" : "Your code: " + Social.display(code),
+                    x -> ((MainActivity) requireActivity()).openFriends());
+            boolean share = Social.get(c).shareSparks();
+            row("Share my spark picks with friends", share ? "On · friends see ideas you save from the Daily Spark" : "Off", x -> {
+                Social.get(c).setShareSparks(!Social.get(c).shareSparks());
+                build(auth.current());
+            });
             row("Log out", u.getEmail(), x -> {
                 auth.signOut();
                 ((MainActivity) requireActivity()).showAccountHome();
