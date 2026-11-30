@@ -62,6 +62,7 @@ public class SettingsFragment extends Fragment {
         if (s != null && !s.isEmpty() && !"Synced".equals(s)) return s;
         long t = sync.lastSynced();
         if (t == 0) return "Boards and pins back up to your account. Tap to sync now";
+        if (System.currentTimeMillis() - t < 60_000) return "Synced just now. Tap to sync again";
         return "Synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(),
                 android.text.format.DateUtils.MINUTE_IN_MILLIS) + ". Tap to sync now";
     }
