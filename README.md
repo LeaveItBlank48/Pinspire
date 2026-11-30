@@ -18,7 +18,7 @@ A visual discovery app for Android (Java). It has the familiar Pinterest loop (d
 - Masonry grid with real image proportions, infinite scroll, pull-to-refresh
 - For you (learns locally from what you open/save/hide), Explore, 10 categories
 - Color filter row on every feed
-- Daily Spark card at the top of Discover
+- Daily Spark card at the top of Discover, with an optional **daily reminder notification** (offered after your first spark save; on/off and time in Settings; skipped on days you've already sparked)
 - Your own pins lead the For you feed
 - Tap **pinspire.** (or Discover again when already at the top) for a fresh home feed
 
