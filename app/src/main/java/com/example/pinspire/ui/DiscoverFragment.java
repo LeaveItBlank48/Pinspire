@@ -19,6 +19,7 @@ import com.example.pinspire.R;
 import com.example.pinspire.data.Discovery;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.Social;
 import com.example.pinspire.ui.feed.FeedController;
 import com.example.pinspire.ui.feed.FeedSpec;
 import com.example.pinspire.ui.feed.FeedViewModel;
@@ -37,6 +38,7 @@ public class DiscoverFragment extends Fragment {
     private ChipGroup modes;
     private ColorRow colors;
     private TextView sparkStatus, sparkLabel, streak;
+    private TextView friendSparks;
 
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
@@ -57,6 +59,9 @@ public class DiscoverFragment extends Fragment {
         ((TextView) header.findViewById(R.id.spark_prompt)).setText(spark.prompt);
         sparkStatus = header.findViewById(R.id.spark_status);
         sparkLabel = header.findViewById(R.id.spark_label);
+        friendSparks = header.findViewById(R.id.friend_sparks);
+        friendSparks.setOnClickListener(v -> main.openFriendSparks());
+        Social.get(requireContext()).friends().observe(getViewLifecycleOwner(), f -> loadFriendSparks());
         header.findViewById(R.id.spark_card).setOnClickListener(v -> {
             if (vm.spec() != null && vm.spec().mode == FeedSpec.Mode.SPARK) start(FeedSpec.forYou());
             else start(new FeedSpec(FeedSpec.Mode.SPARK, spark.title, "", ""));
@@ -135,5 +140,25 @@ public class DiscoverFragment extends Fragment {
         if (feed == null) return;
         if (!feed.isAtTop()) feed.scrollToTop();
         else ((MainActivity) requireActivity()).freshHome();
+    }
+
+    /** "✦ 2 friends sparked today" under the spark card. */
+    private void loadFriendSparks() {
+        Social social = Social.get(requireContext());
+        if (!social.signedIn()) { friendSparks.setVisibility(View.GONE); return; }
+        social.friendSparks(list -> {
+            if (getView() == null) return;
+            if (list.isEmpty()) { friendSparks.setVisibility(View.GONE); return; }
+            int ideas = 0;
+            for (Social.FriendSpark f : list) ideas += f.pins.size();
+            String who = list.size() == 1 ? list.get(0).friend.name : Ui.count(list.size(), "friend", "friends");
+            friendSparks.setText("✦ " + who + " sparked today · " + Ui.count(ideas, "idea", "ideas") + " →");
+            friendSparks.setVisibility(View.VISIBLE);
+        });
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (friendSparks != null) loadFriendSparks();
     }
 }

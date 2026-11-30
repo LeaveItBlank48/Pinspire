@@ -25,6 +25,8 @@ import com.example.pinspire.data.AppSettings;
 import com.example.pinspire.data.AuthManager;
 import com.example.pinspire.data.CloudSync;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.Social;
+import com.example.pinspire.data.SparkReminder;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -84,13 +86,30 @@ public class SettingsFragment extends Fragment {
                 MainActivity.notify("Syncing your boards…", null, null);
             });
             if (auth.usesPassword()) row("Change password", null, x -> changePassword());
+            String code = Social.get(c).myCode().getValue();
+            row("Friends", code == null || code.isEmpty() ? "Add friends with a code" : "Your code: " + Social.display(code),
+                    x -> ((MainActivity) requireActivity()).openFriends());
+            boolean share = Social.get(c).shareSparks();
+            row("Share my spark picks with friends", share ? "On · friends see ideas you save from the Daily Spark" : "Off", x -> {
+                Social.get(c).setShareSparks(!Social.get(c).shareSparks());
+                build(auth.current());
+            });
             row("Log out", u.getEmail(), x -> {
                 auth.signOut();
+                ((MainActivity) requireActivity()).showAccountHome();
                 MainActivity.notify("Logged out", null, null);
             });
             TextView del = row("Delete account", "Permanently remove your Pinspire account", x -> deleteAccount());
             del.setTextColor(Color.parseColor("#E5484D"));
         }
+
+        section("Notifications");
+        boolean on = SparkReminder.enabled(c);
+        row("Daily Spark reminder", on ? "On · " + SparkReminder.label(c) : "Off", x -> {
+            if (SparkReminder.enabled(c)) { SparkReminder.setEnabled(c, false); build(auth.current()); }
+            else ((MainActivity) requireActivity()).enableSparkReminder(() -> { if (getView() != null) build(auth.current()); });
+        });
+        if (on) row("Reminder time", SparkReminder.label(c), x -> pickReminderTime());
 
         section("Appearance");
         row("Theme", AppSettings.THEME_LABELS[AppSettings.theme(c)], x -> chooseTheme());
@@ -221,6 +240,8 @@ public class SettingsFragment extends Fragment {
                     if (err == null) {
                         d.dismiss();
                         if (erase.isChecked()) repo.eraseLibrary();
+                        MainActivity main = MainActivity.current();
+                        if (main != null) main.showAccountHome(); // back to the login page
                         MainActivity.notify("Your account was deleted", null, null);
                     } else if (!err.isEmpty()) {
                         if (pwLayout != null) pwLayout.setError(err);
@@ -244,6 +265,16 @@ public class SettingsFragment extends Fragment {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private void pickReminderTime() {
+        Context c = requireContext();
+        int m = SparkReminder.time(c);
+        new android.app.TimePickerDialog(c, (view, h, min) -> {
+            SparkReminder.setTime(c, h * 60 + min);
+            build(auth.current());
+            MainActivity.notify("Reminder set for " + SparkReminder.label(c), null, null);
+        }, m / 60, m % 60, android.text.format.DateFormat.is24HourFormat(c)).show();
     }
 
     private void clearCache() {

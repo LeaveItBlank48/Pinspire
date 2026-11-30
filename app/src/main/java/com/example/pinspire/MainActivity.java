@@ -1,5 +1,6 @@
 package com.example.pinspire;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
@@ -14,13 +15,19 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.pinspire.data.Discovery;
 import com.example.pinspire.data.Pin;
 import com.example.pinspire.data.PinCache;
 import com.example.pinspire.data.PinRepository;
+import com.example.pinspire.data.SparkReminder;
 import com.example.pinspire.ui.AccountFragment;
 import com.example.pinspire.ui.BoardDetailFragment;
 import com.example.pinspire.ui.BoardsFragment;
 import com.example.pinspire.ui.ColorLensFragment;
+import com.example.pinspire.ui.DailyGameFragment;
+import com.example.pinspire.ui.FriendSparksFragment;
+import com.example.pinspire.ui.FriendsFragment;
+import com.example.pinspire.ui.GroupBoardFragment;
 import com.example.pinspire.ui.CreateFragment;
 import com.example.pinspire.ui.DiscoverFragment;
 import com.example.pinspire.ui.PinDetailFragment;
@@ -40,6 +47,17 @@ import java.lang.ref.WeakReference;
 public class MainActivity extends AppCompatActivity {
     private static final String TAB_TAG = "tab";
     private static WeakReference<MainActivity> live = new WeakReference<>(null);
+
+    /** Set on the Daily Spark notification's intent: open today's spark feed. */
+    public static final String EXTRA_OPEN_SPARK = "open_spark";
+
+    @Nullable private Runnable afterNotifPermission;
+    private final androidx.activity.result.ActivityResultLauncher<String> notifPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                Runnable r = this.afterNotifPermission;
+                this.afterNotifPermission = null;
+                if (r != null) r.run();
+            });
 
     private BottomNavigationView nav;
     private View navDivider;
@@ -86,6 +104,10 @@ public class MainActivity extends AppCompatActivity {
 
         if (saved == null) showTab(R.id.tab_discover);
         else currentTab = saved.getInt("tab", R.id.tab_discover);
+        if (saved == null) handleIntent(getIntent());
+        PinRepository.get(this).sparkSaves().observe(this, day -> {
+            if (day != null && !SparkReminder.offered(this)) offerSparkReminder();
+        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -101,6 +123,50 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(@Nullable Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_OPEN_SPARK, false)) return;
+        intent.removeExtra(EXTRA_OPEN_SPARK);
+        Discovery.Spark spark = Discovery.todaysSpark();
+        new ViewModelProvider(this).get(DiscoverFragment.VM_KEY, FeedViewModel.class)
+                .restart(new FeedSpec(FeedSpec.Mode.SPARK, spark.title, "", ""));
+        if (currentTab != R.id.tab_discover) nav.setSelectedItemId(R.id.tab_discover);
+        else onTabReselected(R.id.tab_discover);
+    }
+
+    /** After the first spark save: offer a daily reminder. */
+    private void offerSparkReminder() {
+        SparkReminder.markOffered(this);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Get a daily spark? ✦")
+                .setMessage("A reminder with each day's creative theme at " + SparkReminder.label(this)
+                        + ", so you keep your streak going. You can change the time or turn it off in Settings.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Turn on", (d, w) -> enableSparkReminder(null))
+                .show();
+    }
+
+    /** Turns the reminder on, asking for notification permission first where needed. */
+    public void enableSparkReminder(@Nullable Runnable after) {
+        Runnable finish = () -> {
+            boolean ok = SparkReminder.canNotify(this);
+            SparkReminder.setEnabled(this, ok);
+            notify(ok ? "Daily spark reminder on at " + SparkReminder.label(this)
+                    : "Notifications are blocked. Allow them for Pinspire in system settings.", null, null);
+            if (after != null) after.run();
+        };
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !SparkReminder.canNotify(this)) {
+            afterNotifPermission = finish;
+            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+        } else {
+            finish.run();
+        }
     }
 
     @Override protected void onResume() {
@@ -180,6 +246,14 @@ public class MainActivity extends AppCompatActivity {
 
     public void openColorLens() { push(new ColorLensFragment()); }
 
+    public void openFriends() { push(new FriendsFragment()); }
+
+    public void openFriendSparks() { push(new FriendSparksFragment()); }
+
+    public void openGroupBoard(String id) { push(GroupBoardFragment.newInstance(id)); }
+
+    public void openDailyGame(String boardId, @Nullable String day) { push(DailyGameFragment.newInstance(boardId, day)); }
+
     public void openSoundLens() { push(new SoundLensFragment()); }
 
     public void openSearch(@Nullable String query, @Nullable String color) {
@@ -189,6 +263,14 @@ public class MainActivity extends AppCompatActivity {
     public void openSettings() { push(new SettingsFragment()); }
 
     public void openAccount() { nav.setSelectedItemId(R.id.tab_account); }
+
+    /** Back to the Account tab's main page (the login form when signed out), closing any screens on top. */
+    public void showAccountHome() {
+        FragmentManager fm = getSupportFragmentManager();
+        if (fm.isStateSaved()) return;
+        if (currentTab != R.id.tab_account) { nav.setSelectedItemId(R.id.tab_account); return; }
+        if (fm.getBackStackEntryCount() > 0) fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+    }
 
     public void editPin(String id) { push(CreateFragment.newInstance(id)); }
 

@@ -38,7 +38,9 @@ Download it **after** steps 2–3. The file only includes the Google sign-in cli
 ## 5. Create the Firestore database (for cloud sync)
 1. Left menu: **Databases & Storage → Firestore Database → Create database**.
 2. Keep **Standard edition**, pick a location near you, choose **Start in production mode**, then **Create**.
-3. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules), and click **Publish**. These rules let each user read and write only their own data.
+3. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules), and click **Publish**. These rules keep each user's library private, let group board members share boards, and let friends see each other's spark picks.
+
+**Whenever `firestore.rules` changes in the repo, paste it into the Rules tab and publish again.** Features that need newer rules show "Not allowed. Make sure the latest firestore.rules are published."
 
 No extra config file is needed: the app uses the same `google-services.json`. Cloud sync works on the free **Spark** plan (photos are stored compressed in Firestore, not Cloud Storage).
 
