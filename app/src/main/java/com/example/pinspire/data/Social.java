@@ -66,6 +66,8 @@ public final class Social {
         /** Pin id → key in the board's pins map. */
         public final Map<String, String> keys = new HashMap<>();
         public long createdAt;
+        /** UTC offset (minutes) of the board's Daily Game clock; null = use this phone's. */
+        @Nullable public Integer tzMin;
 
         public boolean contains(String pinId) { return keys.containsKey(pinId); }
     }
@@ -169,7 +171,7 @@ public final class Social {
 
     private DocumentReference profile(String id) { return db.collection("profiles").document(id); }
 
-    private static String nameOf(FirebaseUser u) {
+    static String nameOf(FirebaseUser u) {
         if (!TextUtils.isEmpty(u.getDisplayName())) return u.getDisplayName();
         String e = u.getEmail();
         if (e != null && e.indexOf('@') > 0) return e.substring(0, e.indexOf('@'));
@@ -296,6 +298,8 @@ public final class Social {
             b.description = str(d.getString("description"), "");
             b.owner = str(d.getString("owner"), "");
             b.code = str(d.getString("code"), "");
+            Long tz = d.getLong("tzMin");
+            b.tzMin = tz == null ? null : tz.intValue();
             Long created = d.getLong("createdAt");
             b.createdAt = created == null ? 0 : created;
             Object members = d.get("members");
@@ -395,6 +399,8 @@ public final class Social {
                 doc.put("code", code);
                 doc.put("pins", new HashMap<String, Object>());
                 doc.put("createdAt", System.currentTimeMillis());
+                // The board's clock for the Daily Game (submit till 6 PM, vote till midnight).
+                doc.put("tzMin", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000);
                 doc.put("updatedAt", FieldValue.serverTimestamp());
                 Tasks.await(ref.set(doc));
             } catch (Exception e) {
@@ -479,6 +485,20 @@ public final class Social {
             for (QueryDocumentSnapshot d : page) batch.delete(d.getReference());
             Tasks.await(batch.commit());
         }
+        // Daily Game rounds, entries and votes: best effort (hidden entries can't be listed before
+        // 6 PM; leftovers are unreachable once the board is gone, since the rules check membership).
+        try {
+            QuerySnapshot rounds = Tasks.await(ref.collection("rounds").get());
+            for (QueryDocumentSnapshot r : rounds) {
+                for (String sub : new String[]{"entries", "votes"}) {
+                    try {
+                        QuerySnapshot docs = Tasks.await(r.getReference().collection(sub).get());
+                        for (QueryDocumentSnapshot d : docs) Tasks.await(d.getReference().delete());
+                    } catch (Exception ignored) { }
+                }
+                try { Tasks.await(r.getReference().delete()); } catch (Exception ignored) { }
+            }
+        } catch (Exception ignored) { }
         if (!code.isEmpty()) Tasks.await(db.collection("boardCodes").document(code).delete());
         Tasks.await(ref.delete());
     }
