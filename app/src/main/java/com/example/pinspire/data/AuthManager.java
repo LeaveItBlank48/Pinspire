@@ -198,9 +198,10 @@ public final class AuthManager {
     /** Runs before the Firebase account is removed (e.g. to delete the user's cloud data). */
     public interface BeforeDelete { void run(FirebaseUser user, Result next); }
 
-    @Nullable private BeforeDelete beforeDelete;
+    private final java.util.ArrayList<BeforeDelete> beforeDelete = new java.util.ArrayList<>();
 
-    public void setBeforeDelete(@Nullable BeforeDelete hook) { beforeDelete = hook; }
+    /** Adds a cleanup step; steps run in order before the account is removed. */
+    public void addBeforeDelete(BeforeDelete hook) { beforeDelete.add(hook); }
 
     /**
      * Permanently deletes the signed-in account. Firebase requires a fresh sign-in first: password
@@ -235,10 +236,14 @@ public final class AuthManager {
             signOut();
             r.done(null);
         });
-        if (beforeDelete == null) { delete.run(); return; }
-        beforeDelete.run(u, err -> {
+        runCleanup(u, 0, r, delete);
+    }
+
+    private void runCleanup(FirebaseUser u, int i, Result r, Runnable then) {
+        if (i >= beforeDelete.size()) { then.run(); return; }
+        beforeDelete.get(i).run(u, err -> {
             if (err != null && !err.isEmpty()) r.done("Couldn't delete your saved data: " + err);
-            else delete.run();
+            else runCleanup(u, i + 1, r, then);
         });
     }
 

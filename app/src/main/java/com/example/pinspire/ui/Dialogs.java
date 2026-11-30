@@ -67,6 +67,29 @@ public final class Dialogs {
         dialog.show();
     }
 
+    /** One-line text prompt (e.g. an invite code). */
+    public static void textInput(Context c, String title, String hint, String action, java.util.function.Consumer<String> onDone) {
+        TextInputLayout layout = new TextInputLayout(c, null, com.google.android.material.R.attr.textInputOutlinedStyle);
+        layout.setHint(hint);
+        TextInputEditText input = new TextInputEditText(layout.getContext());
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        layout.addView(input);
+        LinearLayout form = new LinearLayout(c);
+        int pad = Ui.dp(c, 22);
+        form.setPadding(pad, Ui.dp(c, 8), pad, 0);
+        form.addView(layout, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog d = new MaterialAlertDialogBuilder(c)
+                .setTitle(title)
+                .setView(form)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(action, (x, w) -> onDone.accept(String.valueOf(input.getText())))
+                .create();
+        d.setOnShowListener(x -> input.requestFocus());
+        if (d.getWindow() != null) d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        d.show();
+    }
+
     public static void confirm(Context c, String title, String message, String action, Runnable onConfirm) {
         new MaterialAlertDialogBuilder(c)
                 .setTitle(title)

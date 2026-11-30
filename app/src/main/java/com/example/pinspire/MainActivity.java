@@ -24,6 +24,9 @@ import com.example.pinspire.ui.AccountFragment;
 import com.example.pinspire.ui.BoardDetailFragment;
 import com.example.pinspire.ui.BoardsFragment;
 import com.example.pinspire.ui.ColorLensFragment;
+import com.example.pinspire.ui.FriendSparksFragment;
+import com.example.pinspire.ui.FriendsFragment;
+import com.example.pinspire.ui.GroupBoardFragment;
 import com.example.pinspire.ui.CreateFragment;
 import com.example.pinspire.ui.DiscoverFragment;
 import com.example.pinspire.ui.PinDetailFragment;
@@ -240,6 +243,12 @@ public class MainActivity extends AppCompatActivity {
     public void openStudio(String board) { push(StudioFragment.newInstance(board)); }
 
     public void openColorLens() { push(new ColorLensFragment()); }
+
+    public void openFriends() { push(new FriendsFragment()); }
+
+    public void openFriendSparks() { push(new FriendSparksFragment()); }
+
+    public void openGroupBoard(String id) { push(GroupBoardFragment.newInstance(id)); }
 
     public void openSearch(@Nullable String query, @Nullable String color) {
         push(SearchFragment.newInstance(query, color, true));

@@ -99,7 +99,7 @@ public final class CloudSync {
         if (FirebaseApp.getApps(app).isEmpty()) return; // no google-services.json in this build
         db = FirebaseFirestore.getInstance();
         AuthManager auth = AuthManager.get(app);
-        auth.setBeforeDelete((user, next) -> deleteCloudData(user.getUid(), next));
+        auth.addBeforeDelete((user, next) -> deleteCloudData(user.getUid(), next));
         auth.user().observeForever(u -> {
             String id = u == null ? null : u.getUid();
             if (id == null ? uid == null : id.equals(uid)) return;

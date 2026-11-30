@@ -314,11 +314,18 @@
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/friends"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="28dp"
+                    android:text="Friends" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/sign_out"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:layout_marginTop="28dp"
+                    android:layout_marginTop="10dp"
                     android:text="Log out"
                     android:textColor="@color/ink" />
             </LinearLayout>
