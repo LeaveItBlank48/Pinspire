@@ -73,7 +73,7 @@ public class SettingsFragment extends Fragment {
 
         section("Account");
         if (u == null) {
-            row("Log in or create an account", "Optional. Your boards stay on this phone either way.",
+            row("Log in or create an account", "Optional. Back up your boards and sync them across phones.",
                     x -> ((MainActivity) requireActivity()).openAccount());
         } else {
             String name = TextUtils.isEmpty(u.getDisplayName()) ? "Add your name" : u.getDisplayName();
