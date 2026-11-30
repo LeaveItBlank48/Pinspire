@@ -152,7 +152,10 @@ public final class AuthManager {
                     }
 
                     @Override public void onError(@NonNull GetCredentialException e) {
-                        if (e instanceof GetCredentialCancellationException) r.done(null, ""); // user backed out: stop quietly
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        // Google reports a rejected setup (unregistered package/SHA-1) as a "cancel" with code 16.
+                        if (msg.contains("[16]")) r.done(null, "Google sign-in couldn't finish. The app's package name and SHA-1 fingerprint may not be registered in Firebase yet.");
+                        else if (e instanceof GetCredentialCancellationException) r.done(null, ""); // user backed out: stop quietly
                         else if (e instanceof NoCredentialException) r.done(null, "No Google account found on this phone.");
                         else r.done(null, "Google sign-in failed. " + (e.getMessage() == null ? "" : e.getMessage()));
                     }
