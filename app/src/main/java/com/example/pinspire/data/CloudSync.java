@@ -19,6 +19,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.WriteBatch;
@@ -43,9 +44,9 @@ import java.util.UUID;
  * which device wrote it; {@code users/{uid}/images/{key}} holds compressed copies of photos from
  * pins the user created (saved web images are re-downloaded from their source instead).
  *
- * The first time an account is used on a phone, the phone's library and the account's are merged.
- * After that, the newest change wins: local edits are pushed, and edits from another phone replace
- * the local library.
+ * Each time an account logs in on a phone, the phone's library and the account's are merged (nothing
+ * is pushed until then). While logged in, the newest change wins: local edits are pushed, and edits
+ * from another phone replace the local library.
  */
 public final class CloudSync {
     private static final String CLOUD_PREFIX = "cloud:";
@@ -74,9 +75,13 @@ public final class CloudSync {
     @Nullable private String uid;
     @Nullable private ListenerRegistration listener;
     private boolean firstSnapshot;
+    /** True until the account's cloud copy has been merged in; local edits wait so they can't overwrite it. */
+    private boolean pushBlocked;
     private boolean pushing, pushAgain, materializing;
     private long lastSynced;
     private String lastPushed = "";
+    /** Library JSON last applied from the cloud, to skip repeat events. */
+    @Nullable private String lastApplied;
 
     private final Runnable pushTask = this::push;
 
@@ -120,13 +125,15 @@ public final class CloudSync {
     private void begin(String id) {
         uid = id;
         firstSnapshot = true;
+        pushBlocked = true;
         lastPushed = "";
         status.setValue("Syncing…");
         repo.setOnLocalChange(() -> {
             main.removeCallbacks(pushTask);
             main.postDelayed(pushTask, PUSH_DELAY_MS);
         });
-        listener = userDoc(id).addSnapshotListener((snap, e) -> {
+        // INCLUDE metadata changes so we hear when cached data is confirmed by the server, even if it didn't change.
+        listener = userDoc(id).addSnapshotListener(MetadataChanges.INCLUDE, (snap, e) -> {
             if (e != null) { status.setValue("Sync paused: " + friendly(e)); return; }
             if (snap != null && !snap.getMetadata().hasPendingWrites()) onRemote(snap);
         });
@@ -150,25 +157,23 @@ public final class CloudSync {
     private void onRemote(DocumentSnapshot snap) {
         String id = uid;
         if (id == null) return;
-        boolean merged = prefs.getBoolean("merged_" + id, false);
         if (firstSnapshot) {
             // Wait for the server's answer: an empty offline cache must not look like a brand-new account.
             if (snap.getMetadata().isFromCache()) return;
             firstSnapshot = false;
-            if (!snap.exists()) { // brand-new account: upload this phone's library
-                prefs.edit().putBoolean("merged_" + id, true).apply();
-                push();
-                return;
-            }
-            if (!merged) {
+            if (snap.exists()) {
+                // Every login merges the account into this phone's library (never replaces it), so
+                // logging back in after the phone was wiped or used by another account loses nothing.
                 applyCloud(snap, true);
-                prefs.edit().putBoolean("merged_" + id, true).apply();
-                push(); // upload the merged result
-                return;
             }
+            pushBlocked = false;
+            push(); // upload the merged result (or this phone's library for a brand-new account)
+            return;
         }
-        if (!snap.exists()) return;
+        if (!snap.exists() || snap.getMetadata().isFromCache()) return;
         if (device.equals(snap.getString("device"))) { markSynced(); return; } // our own write
+        String raw = snap.getString("library");
+        if (raw == null || raw.equals(lastApplied)) return; // metadata-only update
         applyCloud(snap, false);
     }
 
@@ -176,6 +181,7 @@ public final class CloudSync {
     private void applyCloud(DocumentSnapshot snap, boolean merge) {
         String raw = snap.getString("library");
         if (raw == null) return;
+        lastApplied = raw;
         try {
             JSONObject lib = new JSONObject(raw);
             LinkedHashMap<String, Pin> local = new LinkedHashMap<>();
@@ -259,6 +265,7 @@ public final class CloudSync {
     private void push() {
         String id = uid;
         if (id == null || db == null) return;
+        if (pushBlocked) return; // the merge after the first snapshot pushes everything
         if (pushing) { pushAgain = true; return; }
         pushing = true;
         status.setValue("Syncing…");
