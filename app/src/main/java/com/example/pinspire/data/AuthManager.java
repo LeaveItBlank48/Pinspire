@@ -27,6 +27,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.FirebaseTooManyRequestsException;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
@@ -34,6 +35,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.auth.UserInfo;
 import com.google.firebase.auth.UserProfileChangeRequest;
 
 /**
@@ -119,11 +121,20 @@ public final class AuthManager {
 
     // ---------- Google ----------
 
+    private interface TokenResult { void done(@Nullable String idToken, @Nullable String error); }
+
     public void signInWithGoogle(Activity activity, Result r) {
         if (auth == null) { r.done(notConfigured()); return; }
-        String clientId = webClientId();
-        if (clientId == null) { r.done("Google sign-in isn't enabled in Firebase yet."); return; }
+        googleIdToken(activity, (token, err) -> {
+            if (token == null) { r.done(err); return; }
+            finish(auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)), r);
+        });
+    }
 
+    /** Shows Google's account picker and returns an ID token ("" error = the user backed out). */
+    private void googleIdToken(Activity activity, TokenResult r) {
+        String clientId = webClientId();
+        if (clientId == null) { r.done(null, "Google sign-in isn't enabled in Firebase yet."); return; }
         GetCredentialRequest request = new GetCredentialRequest.Builder()
                 .addCredentialOption(new GetSignInWithGoogleOption.Builder(clientId).build())
                 .build();
@@ -134,19 +145,103 @@ public final class AuthManager {
                         Credential c = response.getCredential();
                         if (!(c instanceof CustomCredential)
                                 || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
-                            r.done("Google didn't return an account.");
+                            r.done(null, "Google didn't return an account.");
                             return;
                         }
-                        String idToken = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
-                        finish(auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)), r);
+                        r.done(GoogleIdTokenCredential.createFrom(c.getData()).getIdToken(), null);
                     }
 
                     @Override public void onError(@NonNull GetCredentialException e) {
-                        if (e instanceof GetCredentialCancellationException) r.done(""); // user backed out: stop quietly
-                        else if (e instanceof NoCredentialException) r.done("No Google account found on this phone.");
-                        else r.done("Google sign-in failed. " + (e.getMessage() == null ? "" : e.getMessage()));
+                        if (e instanceof GetCredentialCancellationException) r.done(null, ""); // user backed out: stop quietly
+                        else if (e instanceof NoCredentialException) r.done(null, "No Google account found on this phone.");
+                        else r.done(null, "Google sign-in failed. " + (e.getMessage() == null ? "" : e.getMessage()));
                     }
                 });
+    }
+
+    // ---------- Account management ----------
+
+    public boolean usesPassword() { return hasProvider("password"); }
+
+    public boolean usesGoogle() { return hasProvider("google.com"); }
+
+    private boolean hasProvider(String id) {
+        FirebaseUser u = current();
+        if (u == null) return false;
+        for (UserInfo info : u.getProviderData()) if (id.equals(info.getProviderId())) return true;
+        return false;
+    }
+
+    public void updateName(String name, Result r) {
+        FirebaseUser u = current();
+        if (u == null) { r.done("You're not signed in."); return; }
+        u.updateProfile(new UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build())
+                .addOnCompleteListener(t -> {
+                    if (auth != null) user.setValue(auth.getCurrentUser());
+                    r.done(t.isSuccessful() ? null : message(t.getException()));
+                });
+    }
+
+    /** Password accounts: confirms the current password, then sets the new one. */
+    public void changePassword(String current, String next, Result r) {
+        FirebaseUser u = current();
+        if (u == null || u.getEmail() == null) { r.done("You're not signed in."); return; }
+        u.reauthenticate(EmailAuthProvider.getCredential(u.getEmail(), current)).addOnCompleteListener(t -> {
+            if (!t.isSuccessful()) { r.done(reauthMessage(t.getException())); return; }
+            finish(u.updatePassword(next), r);
+        });
+    }
+
+    /** Runs before the Firebase account is removed (e.g. to delete the user's cloud data). */
+    public interface BeforeDelete { void run(FirebaseUser user, Result next); }
+
+    @Nullable private BeforeDelete beforeDelete;
+
+    public void setBeforeDelete(@Nullable BeforeDelete hook) { beforeDelete = hook; }
+
+    /**
+     * Permanently deletes the signed-in account. Firebase requires a fresh sign-in first: password
+     * accounts pass their password; Google accounts are asked to pick their Google account again.
+     */
+    public void deleteAccount(Activity activity, @Nullable String password, Result r) {
+        FirebaseUser u = current();
+        if (u == null) { r.done("You're not signed in."); return; }
+        if (usesPassword() && u.getEmail() != null) {
+            if (password == null || password.isEmpty()) { r.done("Enter your password to confirm."); return; }
+            u.reauthenticate(EmailAuthProvider.getCredential(u.getEmail(), password))
+                    .addOnCompleteListener(t -> {
+                        if (t.isSuccessful()) removeAccount(u, r);
+                        else r.done(reauthMessage(t.getException()));
+                    });
+        } else if (usesGoogle()) {
+            googleIdToken(activity, (token, err) -> {
+                if (token == null) { r.done(err); return; }
+                u.reauthenticate(GoogleAuthProvider.getCredential(token, null)).addOnCompleteListener(t -> {
+                    if (t.isSuccessful()) removeAccount(u, r);
+                    else r.done("That Google account doesn't match the one you're signed in with.");
+                });
+            });
+        } else {
+            removeAccount(u, r);
+        }
+    }
+
+    private void removeAccount(FirebaseUser u, Result r) {
+        Runnable delete = () -> u.delete().addOnCompleteListener(t -> {
+            if (!t.isSuccessful()) { r.done(message(t.getException())); return; }
+            signOut();
+            r.done(null);
+        });
+        if (beforeDelete == null) { delete.run(); return; }
+        beforeDelete.run(u, err -> {
+            if (err != null && !err.isEmpty()) r.done("Couldn't delete your saved data: " + err);
+            else delete.run();
+        });
+    }
+
+    private static String reauthMessage(@Nullable Exception e) {
+        if (e instanceof FirebaseAuthInvalidCredentialsException) return "That password isn't right.";
+        return message(e);
     }
 
     // ---------- Sign out ----------
