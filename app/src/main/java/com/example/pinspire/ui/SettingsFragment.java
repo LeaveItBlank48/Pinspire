@@ -8,7 +8,6 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -94,11 +93,7 @@ public class SettingsFragment extends Fragment {
                 Social.get(c).setShareSparks(!Social.get(c).shareSparks());
                 build(auth.current());
             });
-            row("Log out", u.getEmail(), x -> {
-                auth.signOut();
-                ((MainActivity) requireActivity()).showAccountHome();
-                MainActivity.notify("Logged out", null, null);
-            });
+            row("Log out", u.getEmail(), x -> ((MainActivity) requireActivity()).logOut());
             TextView del = row("Delete account", "Permanently remove your Pinspire account", x -> deleteAccount());
             del.setTextColor(Color.parseColor("#E5484D"));
         }
@@ -200,7 +195,7 @@ public class SettingsFragment extends Fragment {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView msg = new TextView(c);
-        msg.setText("This permanently deletes your Pinspire account and the boards and photos backed up to it. It can't be undone."
+        msg.setText("This permanently deletes your Pinspire account and its boards and photos, online and on this phone. It can't be undone."
                 + (needsPassword ? "\n\nEnter your password to confirm." : "\n\nYou'll be asked to choose your Google account to confirm."));
         msg.setTextColor(Ui.color(c, R.color.muted));
         box.addView(msg);
@@ -211,11 +206,6 @@ public class SettingsFragment extends Fragment {
             lp.topMargin = Ui.dp(c, 12);
             box.addView(pw, lp);
         }
-        CheckBox erase = new CheckBox(c);
-        erase.setText("Also erase my boards and pins on this phone");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = Ui.dp(c, 8);
-        box.addView(erase, lp);
 
         final TextInputLayout pwLayout = pw;
         AlertDialog d = new MaterialAlertDialogBuilder(c)
@@ -239,7 +229,7 @@ public class SettingsFragment extends Fragment {
                     if (d.isShowing()) d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
                     if (err == null) {
                         d.dismiss();
-                        if (erase.isChecked()) repo.eraseLibrary();
+                        repo.eraseLibrary(); // this phone's boards belonged to the deleted account
                         MainActivity main = MainActivity.current();
                         if (main != null) main.showAccountHome(); // back to the login page
                         MainActivity.notify("Your account was deleted", null, null);

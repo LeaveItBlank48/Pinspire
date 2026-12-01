@@ -87,7 +87,8 @@ Login uses **Firebase Authentication** (email/password and Google). The app read
 - **Continue with Google** only appears when the config includes Google sign-in (enable Google in Firebase and add your SHA-1 *before* downloading the file).
 
 **Cloud sync (Firestore).** `users/{uid}` stores the library as JSON (the same format as on the phone); `users/{uid}/images/{key}` stores pins you created as compressed JPEGs (max 1080px, under 750 KB), so it works on the free Spark plan without Cloud Storage. Saved web images aren't uploaded: other phones re-download them from their source (Pixabay pins are looked up again by id, since their URLs expire).
-- The first time an account is used on a phone, the phone's boards and the account's are **merged**. After that, the newest change wins: edits push automatically, and edits made on another phone replace the local library.
+- **Each account has its own library.** Logging out backs your boards up to your account and then clears them from the phone, so the next account sees only its own boards (if you're offline, Pinspire asks before logging out without a final backup). Logging in downloads that account's boards; anything you saved while logged out is added to the account you log into.
+- While logged in, the newest change wins: edits push automatically, and edits made on another phone update this one.
 - **Delete account** removes the synced data from Firestore before deleting the login, and can also erase the phone's boards.
 - Access is limited by [`firestore.rules`](firestore.rules): your library is yours only; group boards are visible to their members; spark picks to your friends; profiles show only name, photo and friend code.
 
@@ -139,7 +140,7 @@ app/src/main/java/com/example/pinspire/
 
 ## Limitations
 - Sync is "newest change wins" after the first merge: editing the same library on two phones at the same moment can drop one of the edits. Search history and recommendations stay on each phone.
-- Logging out keeps the boards on the phone; if a different account logs in next, those boards are merged into that account.
+- Deleting your account also clears its boards from the phone.
 - Google sign-in is set up for the debug signing key; a release build needs its own SHA-1/SHA-256 added in Firebase.
 - A Pixabay key in an APK can be extracted; a public release should proxy API calls through a server.
 - Personalization is a simple on-device heuristic, not machine learning.

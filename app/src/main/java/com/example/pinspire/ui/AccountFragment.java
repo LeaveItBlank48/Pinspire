@@ -100,10 +100,7 @@ public class AccountFragment extends Fragment {
             setBusy(true);
             auth.signInWithGoogle(requireActivity(), this::onResult);
         });
-        v.findViewById(R.id.sign_out).setOnClickListener(x -> {
-            auth.signOut();
-            MainActivity.notify("Logged out", null, null);
-        });
+        v.findViewById(R.id.sign_out).setOnClickListener(x -> ((MainActivity) requireActivity()).logOut());
         v.findViewById(R.id.resend).setOnClickListener(x -> {
             setBusy(true);
             auth.resendVerification(err -> {

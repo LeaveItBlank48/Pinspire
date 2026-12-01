@@ -264,6 +264,28 @@ public class MainActivity extends AppCompatActivity {
 
     public void openAccount() { nav.setSelectedItemId(R.id.tab_account); }
 
+    /**
+     * Logs out keeping accounts separate: backs the boards up to the account, then clears them from
+     * this phone so the next account sees only its own. Offers to log out anyway if offline.
+     */
+    public void logOut() {
+        notify("Backing up your boards…", null, null);
+        com.example.pinspire.data.CloudSync sync = com.example.pinspire.data.CloudSync.get(this);
+        sync.logOut(err -> {
+            if (err == null) { showAccountHome(); notify("Logged out. Your boards are saved to your account.", null, null); return; }
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Log out anyway?")
+                    .setMessage(err + "\n\nIf you log out now, changes made since the last sync are removed from this phone and won't reach your account.")
+                    .setNegativeButton("Stay logged in", null)
+                    .setPositiveButton("Log out", (d, w) -> {
+                        sync.logOutWithoutBackup();
+                        showAccountHome();
+                        notify("Logged out", null, null);
+                    })
+                    .show();
+        });
+    }
+
     /** Back to the Account tab's main page (the login form when signed out), closing any screens on top. */
     public void showAccountHome() {
         FragmentManager fm = getSupportFragmentManager();
