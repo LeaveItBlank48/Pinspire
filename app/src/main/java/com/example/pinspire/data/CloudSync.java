@@ -262,6 +262,57 @@ public final class CloudSync {
 
     // ---------- Push ----------
 
+    // ---------- Log out ----------
+
+    /**
+     * Logs out keeping accounts separate: backs up the library to the account, then clears it from
+     * the phone so the next account starts from its own boards. {@code done} gets an error if the
+     * backup failed (e.g. offline); call {@link #logOutWithoutBackup()} to log out anyway.
+     */
+    public void logOut(AuthManager.Result done) {
+        String id = uid;
+        main.removeCallbacks(pushTask);
+        if (id == null || db == null || pushBlocked) { finishLogOut(); done.done(null); return; }
+        status.setValue("Syncing…");
+        List<Pin> pins = repo.allPins();
+        List<Board> boards = repo.allBoards();
+        AppExecutors.io(() -> {
+            String error = null;
+            try {
+                HashSet<String> referenced = new HashSet<>();
+                JSONArray a = new JSONArray();
+                for (Pin p : pins) a.put(toCloud(id, p, referenced).toJson());
+                JSONArray b = new JSONArray();
+                for (Board board : boards) b.put(board.toJson());
+                String json = new JSONObject().put("version", 2).put("posts", a).put("boards", b).toString();
+                if (!json.equals(lastPushed)) {
+                    Map<String, Object> doc = new HashMap<>();
+                    doc.put("library", json);
+                    doc.put("device", device);
+                    doc.put("updatedAt", FieldValue.serverTimestamp());
+                    Tasks.await(userDoc(id).set(doc), 10, java.util.concurrent.TimeUnit.SECONDS);
+                }
+            } catch (Exception e) {
+                error = e instanceof java.util.concurrent.TimeoutException ? "you're offline." : friendly(e);
+            }
+            final String err = error;
+            AppExecutors.main(() -> {
+                if (err != null) { status.setValue("Sync paused: " + err); done.done("Couldn't back up your latest changes: " + err); return; }
+                finishLogOut();
+                done.done(null);
+            });
+        });
+    }
+
+    /** Logs out and clears the phone without a final backup (unsynced changes are lost). */
+    public void logOutWithoutBackup() { finishLogOut(); }
+
+    private void finishLogOut() {
+        stop();
+        AuthManager.get(app).signOut();
+        repo.eraseLibrary(); // the account's boards are in the cloud; the phone starts empty
+    }
+
     private void push() {
         String id = uid;
         if (id == null || db == null) return;
